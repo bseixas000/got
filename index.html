@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LinfaTracker - Acompanhamento de Linfedema</title>
+    <link rel="stylesheet" href="css/styles.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+    <!-- Toast Notification -->
+    <div id="toast" class="toast hidden"></div>
+
+    <!-- Critical Alert Banner -->
+    <div id="critical-banner" class="critical-banner hidden"></div>
+
+    <!-- Onboarding Modal -->
+    <div id="onboarding-modal" class="modal hidden">
+        <div class="modal-content">
+            <h2>Bem-vindo ao LinfaTracker</h2>
+            <p>Vamos configurar seu perfil para personalizar o acompanhamento.</p>
+            <div class="form-group">
+                <label for="onb-name">Seu nome:</label>
+                <input type="text" id="onb-name" placeholder="Ex: Maria">
+            </div>
+            <div class="form-group">
+                <label for="onb-limb">Membro afetado:</label>
+                <select id="onb-limb">
+                    <option value="left_arm">Braço esquerdo</option>
+                    <option value="right_arm">Braço direito</option>
+                    <option value="left_leg">Perna esquerda</option>
+                    <option value="right_leg">Perna direita</option>
+                </select>
+            </div>
+            <button class="btn btn-primary" onclick="App.saveOnboarding()">Começar</button>
+            <p class="disclaimer-small">
+                Este aplicativo é apenas informativo e não substitui orientação médica profissional.
+            </p>
+        </div>
+    </div>
+
+    <!-- Header -->
+    <header class="header">
+        <h1>LinfaTracker</h1>
+        <button class="btn-icon" onclick="App.toggleSettings()" title="Configurações">&#9881;</button>
+    </header>
+
+    <!-- Settings Panel -->
+    <div id="settings-panel" class="settings-panel hidden">
+        <div class="settings-content">
+            <h3>Configurações</h3>
+            <div class="form-group">
+                <label for="set-name">Nome:</label>
+                <input type="text" id="set-name">
+            </div>
+            <div class="form-group">
+                <label for="set-limb">Membro afetado:</label>
+                <select id="set-limb">
+                    <option value="left_arm">Braço esquerdo</option>
+                    <option value="right_arm">Braço direito</option>
+                    <option value="left_leg">Perna esquerda</option>
+                    <option value="right_leg">Perna direita</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label for="set-measure-threshold">Limiar de alerta - medição (cm):</label>
+                <input type="number" id="set-measure-threshold" step="0.5" min="0.5" max="10">
+            </div>
+            <div class="form-group">
+                <label for="set-pain-threshold">Limiar de alerta - dor:</label>
+                <input type="number" id="set-pain-threshold" min="1" max="10">
+            </div>
+            <div class="form-group">
+                <label for="set-weight-threshold">Limiar de alerta - peso (kg):</label>
+                <input type="number" id="set-weight-threshold" step="0.5" min="0.5" max="10">
+            </div>
+            <div class="settings-actions">
+                <button class="btn btn-primary" onclick="App.saveSettings()">Salvar</button>
+                <button class="btn btn-secondary" onclick="App.exportData()">Exportar Dados</button>
+                <label class="btn btn-secondary">
+                    Importar Dados
+                    <input type="file" id="import-file" accept=".json" onchange="App.importData(event)" hidden>
+                </label>
+                <button class="btn btn-danger" onclick="App.clearAllData()">Limpar Tudo</button>
+                <button class="btn btn-secondary" onclick="App.toggleSettings()">Fechar</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Main Content -->
+    <main class="main-content">
+        <!-- Section: Registro Diário -->
+        <section id="section-registro" class="section active">
+            <div id="daily-entry-container"></div>
+        </section>
+
+        <!-- Section: Painel -->
+        <section id="section-painel" class="section hidden">
+            <div id="dashboard-container"></div>
+        </section>
+
+        <!-- Section: Alertas -->
+        <section id="section-alertas" class="section hidden">
+            <div id="alerts-container"></div>
+        </section>
+
+        <!-- Section: Dicas -->
+        <section id="section-dicas" class="section hidden">
+            <div id="tips-container"></div>
+        </section>
+
+        <!-- Section: Especialistas -->
+        <section id="section-especialistas" class="section hidden">
+            <div id="doctors-container"></div>
+        </section>
+
+        <!-- Section: Tratamentos -->
+        <section id="section-tratamentos" class="section hidden">
+            <div id="resources-container"></div>
+        </section>
+    </main>
+
+    <!-- Footer Disclaimer -->
+    <footer class="footer">
+        <p>Este aplicativo é apenas informativo e não substitui orientação médica profissional. Consulte sempre seu médico.</p>
+    </footer>
+
+    <!-- Bottom Navigation -->
+    <nav class="bottom-nav">
+        <button class="nav-btn active" data-section="registro" onclick="App.navigate('registro')">
+            <span class="nav-icon">&#128221;</span>
+            <span class="nav-label">Registro</span>
+        </button>
+        <button class="nav-btn" data-section="painel" onclick="App.navigate('painel')">
+            <span class="nav-icon">&#128202;</span>
+            <span class="nav-label">Painel</span>
+        </button>
+        <button class="nav-btn" data-section="alertas" onclick="App.navigate('alertas')">
+            <span class="nav-icon">&#128276;</span>
+            <span class="nav-label">Alertas</span>
+            <span id="alert-badge" class="badge hidden">0</span>
+        </button>
+        <button class="nav-btn" data-section="dicas" onclick="App.navigate('dicas')">
+            <span class="nav-icon">&#128161;</span>
+            <span class="nav-label">Dicas</span>
+        </button>
+        <button class="nav-btn" data-section="especialistas" onclick="App.navigate('especialistas')">
+            <span class="nav-icon">&#129658;</span>
+            <span class="nav-label">Médicos</span>
+        </button>
+        <button class="nav-btn" data-section="tratamentos" onclick="App.navigate('tratamentos')">
+            <span class="nav-icon">&#128218;</span>
+            <span class="nav-label">Tratamentos</span>
+        </button>
+    </nav>
+
+    <!-- Scripts (order matters) -->
+    <script src="data/content-pt-br.js"></script>
+    <script src="js/storage.js"></script>
+    <script src="js/alerts.js"></script>
+    <script src="js/daily-entry.js"></script>
+    <script src="js/dashboard.js"></script>
+    <script src="js/tips.js"></script>
+    <script src="js/doctors.js"></script>
+    <script src="js/resources.js"></script>
+    <script src="js/app.js"></script>
+</body>
+</html>
