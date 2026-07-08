@@ -57,7 +57,7 @@ whatsappRouter.post('/', async (req, res) => {
       if (msg.type !== 'image') continue;
       const caption = msg.image?.caption || '';
       const path = await downloadMedia(msg.image.id);
-      ingestAd({
+      await ingestAd({
         text: caption,
         imagePaths: [path],
         source: 'whatsapp',

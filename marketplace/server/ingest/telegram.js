@@ -68,7 +68,7 @@ async function createFromPhotos(chatId, from, photoSizesList, caption) {
         console.error('[telegram] download de foto falhou:', err.message);
       }
     }
-    const { ad, autoPublished } = ingestAd({
+    const { ad, autoPublished } = await ingestAd({
       text: caption || '',
       imagePaths,
       source: 'telegram',
@@ -139,7 +139,7 @@ async function handleUpdate(update) {
     try {
       const file = await tg('getFile', { file_id: msg.document.file_id });
       const path = await saveFromUrl(FILE(config.telegram.token, file.file_path), { mime: msg.document.mime_type });
-      const { ad, autoPublished } = ingestAd({
+      const { ad, autoPublished } = await ingestAd({
         text: msg.caption || '',
         imagePaths: [path],
         source: 'telegram',

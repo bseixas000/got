@@ -1,6 +1,6 @@
 // Rotas publicas do catalogo (somente leitura, apenas anuncios publicados).
 import { Router } from 'express';
-import * as store from '../db.js';
+import * as store from '../store.js';
 import { config, absoluteUrl } from '../config.js';
 
 export const router = Router();
@@ -33,22 +33,34 @@ export function formatPrice(price, currency = config.currency) {
 }
 
 // GET /api/ads  -> lista de anuncios publicados (com busca/filtro/ordenacao)
-router.get('/ads', (req, res) => {
-  const { search, category, sort } = req.query;
-  const ads = store.listAds({ status: 'published', search, category, sort });
-  res.json({ ads: ads.map(publicView), count: ads.length });
+router.get('/ads', async (req, res, next) => {
+  try {
+    const { search, category, sort } = req.query;
+    const ads = await store.listAds({ status: 'published', search, category, sort });
+    res.json({ ads: ads.map(publicView), count: ads.length });
+  } catch (err) {
+    next(err);
+  }
 });
 
 // GET /api/ads/:id -> um anuncio publicado
-router.get('/ads/:id', (req, res) => {
-  const ad = store.getAd(req.params.id);
-  if (!ad || ad.status !== 'published') return res.status(404).json({ error: 'Anuncio nao encontrado' });
-  res.json(publicView(ad));
+router.get('/ads/:id', async (req, res, next) => {
+  try {
+    const ad = await store.getAd(req.params.id);
+    if (!ad || ad.status !== 'published') return res.status(404).json({ error: 'Anuncio nao encontrado' });
+    res.json(publicView(ad));
+  } catch (err) {
+    next(err);
+  }
 });
 
 // GET /api/categories -> categorias disponiveis
-router.get('/categories', (_req, res) => {
-  res.json({ categories: store.categories() });
+router.get('/categories', async (_req, res, next) => {
+  try {
+    res.json({ categories: await store.categories() });
+  } catch (err) {
+    next(err);
+  }
 });
 
 // GET /api/config -> informacoes publicas para o frontend

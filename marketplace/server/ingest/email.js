@@ -1,16 +1,17 @@
-// Ingestao por e-mail (IMAP). Conecta numa caixa, le mensagens nao lidas,
-// extrai anexos de imagem + assunto/corpo e cria um anuncio no backlog.
+// Ingestao por e-mail (IMAP): le mensagens nao lidas, extrai anexos de imagem +
+// assunto/corpo e cria um anuncio no backlog.
 //
-// Usa imapflow (IDLE quando disponivel, com fallback para polling) e mailparser.
-// Ambas sao bibliotecas 100% JavaScript, sem dependencias nativas.
+// Duas formas de uso:
+//   - pollOnce(): conecta, processa os nao lidos, desconecta. Usada pelo Vercel Cron.
+//   - startEmail(): chama pollOnce() em intervalo (modo local de longa duracao).
+//
+// imapflow e mailparser sao 100% JavaScript (sem dependencias nativas).
 import { config } from '../config.js';
 import { saveBuffer } from '../lib/images.js';
 import { ingestAd } from './create.js';
 
-let client = null;
-let stopping = false;
+let timer = null;
 
-// Importa as libs sob demanda para nao quebrar caso o usuario nao use e-mail.
 async function loadDeps() {
   const [{ ImapFlow }, { simpleParser }] = await Promise.all([import('imapflow'), import('mailparser')]);
   return { ImapFlow, simpleParser };
@@ -23,44 +24,46 @@ function senderAllowed(fromAddress) {
   return allow.some((a) => addr.includes(a));
 }
 
-async function processMessage(simpleParser, source) {
-  const parsed = await simpleParser(source);
-
+async function processParsed(parsed) {
   const fromAddr = parsed.from?.value?.[0]?.address || '';
   if (!senderAllowed(fromAddr)) {
     console.log('[email] remetente ignorado:', fromAddr);
-    return;
+    return false;
   }
 
-  // Salva anexos de imagem.
   const imagePaths = [];
   for (const att of parsed.attachments || []) {
     if (att.content && /^image\//i.test(att.contentType || '')) {
-      imagePaths.push(saveBuffer(att.content, { mime: att.contentType, name: att.filename }));
+      imagePaths.push(await saveBuffer(att.content, { mime: att.contentType, name: att.filename }));
     }
   }
   if (!imagePaths.length) {
     console.log('[email] mensagem sem imagem, ignorada:', parsed.subject);
-    return;
+    return false;
   }
 
-  const bodyText = (parsed.text || '').trim();
-  const fromName = parsed.from?.value?.[0]?.name || fromAddr;
-
-  ingestAd({
-    text: bodyText,
+  await ingestAd({
+    text: (parsed.text || '').trim(),
     subject: parsed.subject || '',
     imagePaths,
     source: 'email',
-    sourceMeta: { from: fromAddr, name: fromName, messageId: parsed.messageId },
+    sourceMeta: {
+      from: fromAddr,
+      name: parsed.from?.value?.[0]?.name || fromAddr,
+      messageId: parsed.messageId,
+    },
     contact: fromAddr || null,
   });
+  return true;
 }
 
-async function connectAndWatch() {
+// Faz UMA passada: conecta, processa os nao lidos, marca como lidos e desconecta.
+// Retorna quantas mensagens viraram anuncio.
+export async function pollOnce() {
+  if (!config.email.enabled) return 0;
   const { ImapFlow, simpleParser } = await loadDeps();
 
-  client = new ImapFlow({
+  const client = new ImapFlow({
     host: config.email.host,
     port: config.email.port,
     secure: config.email.tls,
@@ -68,21 +71,19 @@ async function connectAndWatch() {
     logger: false,
   });
 
-  client.on('error', (err) => console.error('[email] erro de conexao:', err.message));
-
+  let processed = 0;
   await client.connect();
-  await client.mailboxOpen('INBOX');
-  console.log(`[email] conectado em ${config.email.user}, aguardando mensagens.`);
-
-  async function checkUnseen() {
+  try {
     const lock = await client.getMailboxLock('INBOX');
     try {
       const uids = await client.search({ seen: false }, { uid: true });
       for (const uid of uids || []) {
         try {
           const { content } = await client.download(uid, undefined, { uid: true });
-          await processMessage(simpleParser, content);
-          await client.messageFlagsAdd(uid, ['\\Seen'], { uid: true }); // marca como lida
+          const parsed = await simpleParser(content);
+          const created = await processParsed(parsed);
+          await client.messageFlagsAdd(uid, ['\\Seen'], { uid: true });
+          if (created) processed++;
         } catch (err) {
           console.error('[email] falha ao processar uid', uid, err.message);
         }
@@ -90,36 +91,28 @@ async function connectAndWatch() {
     } finally {
       lock.release();
     }
+  } finally {
+    await client.logout().catch(() => {});
   }
-
-  await checkUnseen(); // processa o que ja estiver la
-
-  // Reage a novas mensagens em tempo real.
-  client.on('exists', () => checkUnseen().catch((e) => console.error('[email]', e.message)));
-
-  // Fallback: verifica periodicamente (caso o IDLE caia).
-  const interval = setInterval(() => {
-    if (stopping) return clearInterval(interval);
-    checkUnseen().catch((e) => console.error('[email] poll:', e.message));
-  }, config.email.pollSeconds * 1000);
+  return processed;
 }
 
+// Modo local: verifica a caixa em intervalo (o Vercel usa o cron no lugar disto).
 export async function startEmail() {
   if (!config.email.enabled) return;
-  stopping = false;
-  try {
-    await connectAndWatch();
-  } catch (err) {
-    console.error('[email] nao foi possivel iniciar a ingestao por e-mail:', err.message);
-    // Tenta reconectar em 30s.
-    if (!stopping) setTimeout(() => startEmail(), 30000);
-  }
+  const run = () =>
+    pollOnce()
+      .then((n) => {
+        if (n) console.log(`[email] ${n} nova(s) mensagem(ns) processada(s).`);
+      })
+      .catch((e) => console.error('[email] poll:', e.message));
+
+  console.log(`[email] monitorando ${config.email.user} a cada ${config.email.pollSeconds}s.`);
+  run();
+  timer = setInterval(run, config.email.pollSeconds * 1000);
 }
 
-export async function stopEmail() {
-  stopping = true;
-  try {
-    if (client) await client.logout();
-  } catch {}
-  client = null;
+export function stopEmail() {
+  if (timer) clearInterval(timer);
+  timer = null;
 }

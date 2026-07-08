@@ -24,6 +24,12 @@ export const config = {
   publicUrl: (process.env.PUBLIC_URL || '').replace(/\/$/, ''),
 
   adminPassword: process.env.ADMIN_PASSWORD || 'troque-esta-senha',
+  // Segredo para assinar o token de login. Cai para ADMIN_PASSWORD se nao definido.
+  authSecret: process.env.AUTH_SECRET || process.env.ADMIN_PASSWORD || 'dev-secret',
+  // Protege o endpoint de cron (o Vercel envia no header Authorization).
+  cronSecret: process.env.CRON_SECRET || '',
+  // Verdadeiro quando rodando no Vercel (serverless).
+  isServerless: Boolean(process.env.VERCEL),
 
   // "backlog" = tudo entra para revisao | "auto" = publica se o parser tiver confianca
   ingestMode: (process.env.INGEST_MODE || 'backlog').toLowerCase() === 'auto' ? 'auto' : 'backlog',
@@ -36,9 +42,22 @@ export const config = {
   uploadsDir: path.join(ROOT, 'data', 'uploads'),
   publicDir: path.join(ROOT, 'public'),
 
+  // Supabase (Postgres + Storage). Ativo apenas quando url + service key existem.
+  supabase: {
+    url: process.env.SUPABASE_URL || '',
+    serviceKey: process.env.SUPABASE_SERVICE_ROLE_KEY || '',
+    bucket: process.env.SUPABASE_BUCKET || 'ad-images',
+    get enabled() {
+      return Boolean(this.url && this.serviceKey);
+    },
+  },
+
   telegram: {
     token: process.env.TELEGRAM_BOT_TOKEN || '',
     allowedIds: list(process.env.TELEGRAM_ALLOWED_IDS),
+    webhookSecret: process.env.TELEGRAM_WEBHOOK_SECRET || '',
+    // "polling" (local) ou "webhook" (Vercel). Padrao depende do ambiente.
+    mode: (process.env.TELEGRAM_MODE || (process.env.VERCEL ? 'webhook' : 'polling')).toLowerCase(),
     get enabled() {
       return Boolean(this.token);
     },
@@ -65,8 +84,11 @@ export const config = {
   },
 };
 
-// Monta uma URL absoluta para um caminho relativo (ex.: uploads/x.jpg), quando PUBLIC_URL existe.
+// Monta uma URL absoluta para um caminho relativo (ex.: uploads/x.jpg).
+// URLs ja absolutas (as do Supabase Storage) passam direto.
 export function absoluteUrl(relPath) {
-  const clean = String(relPath || '').replace(/^\//, '');
+  const p = String(relPath || '');
+  if (/^https?:\/\//i.test(p)) return p;
+  const clean = p.replace(/^\//, '');
   return config.publicUrl ? `${config.publicUrl}/${clean}` : `/${clean}`;
 }
