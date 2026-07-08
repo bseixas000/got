@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Painel do Operador — Anúncios</title>
+  <link rel="stylesheet" href="/css/admin.css" />
+</head>
+<body>
+  <!-- Login -->
+  <div id="login" class="login">
+    <form id="login-form" class="login-card">
+      <div class="login-logo">🏷️</div>
+      <h1>Painel do Operador</h1>
+      <p class="login-sub">Gerencie e revise os anúncios do catálogo.</p>
+      <input id="login-password" type="password" placeholder="Senha do painel" autocomplete="current-password" required />
+      <button type="submit" class="btn btn-primary btn-block">Entrar</button>
+      <p id="login-error" class="login-error hidden"></p>
+    </form>
+  </div>
+
+  <!-- App -->
+  <div id="app" class="app hidden">
+    <header class="admin-topbar">
+      <div class="admin-brand"><span>🏷️</span> Painel do Operador</div>
+      <div class="admin-stats" id="stats"></div>
+      <div class="admin-actions">
+        <a href="/" target="_blank" class="btn btn-ghost">Ver catálogo ↗</a>
+        <button id="new-btn" class="btn btn-primary">+ Novo anúncio</button>
+        <button id="logout-btn" class="btn btn-ghost">Sair</button>
+      </div>
+    </header>
+
+    <nav class="tabs">
+      <button class="tab active" data-status="backlog">Revisão <span class="tab-badge" id="badge-backlog">0</span></button>
+      <button class="tab" data-status="published">Publicados</button>
+      <button class="tab" data-status="rejected">Rejeitados</button>
+      <button class="tab" data-status="">Todos</button>
+      <input id="admin-search" class="admin-search" type="search" placeholder="Buscar..." />
+    </nav>
+
+    <main class="admin-main">
+      <div id="list" class="admin-list"><!-- cards --></div>
+      <div id="admin-empty" class="admin-empty hidden">Nenhum anúncio aqui.</div>
+    </main>
+  </div>
+
+  <!-- Modal: novo anuncio -->
+  <div id="new-modal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-backdrop" data-close></div>
+    <div class="modal-card">
+      <button class="modal-close" data-close aria-label="Fechar">&times;</button>
+      <h2>Novo anúncio</h2>
+      <form id="new-form" class="form">
+        <label>Título<input name="title" required placeholder="Ex: iPhone 13 128GB" /></label>
+        <div class="form-row">
+          <label>Preço (R$)<input name="price" type="number" step="0.01" min="0" placeholder="999.90" /></label>
+          <label>Categoria<input name="category" placeholder="Ex: Eletrônicos" /></label>
+        </div>
+        <label>Descrição<textarea name="description" rows="4" placeholder="Detalhes do produto..."></textarea></label>
+        <label>Contato<input name="contact" placeholder="Telefone/WhatsApp ou e-mail" /></label>
+        <label class="file-drop">
+          <input name="images" type="file" accept="image/*" multiple />
+          <span>📷 Selecionar imagens (até 12)</span>
+        </label>
+        <div id="new-preview" class="preview-row"></div>
+        <div class="form-actions">
+          <label class="check"><input type="checkbox" name="publish" /> Publicar direto no catálogo</label>
+          <button type="submit" class="btn btn-primary">Criar anúncio</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+
+  <script src="/js/api.js"></script>
+  <script src="/js/admin.js"></script>
+</body>
+</html>

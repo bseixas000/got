@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Catálogo de Anúncios</title>
+  <meta name="description" content="Catálogo de anúncios: produtos, preços, descrições e fotos." />
+  <link rel="stylesheet" href="/css/catalog.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="/">
+        <span class="brand-mark">🏷️</span>
+        <span class="brand-name">Vitrine</span>
+      </a>
+      <div class="search">
+        <input id="search" type="search" placeholder="Buscar por título, descrição, categoria..." autocomplete="off" />
+      </div>
+      <a class="admin-link" href="/admin" title="Área do operador">Admin</a>
+    </div>
+  </header>
+
+  <nav class="filters">
+    <div class="filters-inner">
+      <div id="categories" class="chips"><!-- categorias --></div>
+      <select id="sort" class="sort" aria-label="Ordenar">
+        <option value="recent">Mais recentes</option>
+        <option value="price_asc">Menor preço</option>
+        <option value="price_desc">Maior preço</option>
+        <option value="oldest">Mais antigos</option>
+      </select>
+    </div>
+  </nav>
+
+  <main class="container">
+    <p id="result-info" class="result-info"></p>
+    <section id="grid" class="grid" aria-live="polite"><!-- cards --></section>
+    <div id="empty" class="empty hidden">
+      <p>Nenhum anúncio encontrado.</p>
+    </div>
+  </main>
+
+  <!-- Modal de detalhe -->
+  <div id="modal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-backdrop" data-close></div>
+    <div class="modal-card">
+      <button class="modal-close" data-close aria-label="Fechar">&times;</button>
+      <div class="modal-body" id="modal-body"><!-- detalhe --></div>
+    </div>
+  </div>
+
+  <footer class="footer">
+    <p>Vitrine — catálogo de anúncios.</p>
+  </footer>
+
+  <script src="/js/api.js"></script>
+  <script src="/js/catalog.js"></script>
+</body>
+</html>

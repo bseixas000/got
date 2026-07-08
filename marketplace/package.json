@@ -1,0 +1,23 @@
+{
+  "name": "marketplace-anuncios",
+  "version": "1.0.0",
+  "description": "Plataforma simples de marketplace/catalogo de anuncios com painel admin e ingestao automatica por Telegram e e-mail.",
+  "type": "module",
+  "main": "server/index.js",
+  "scripts": {
+    "start": "node server/index.js",
+    "dev": "node --watch server/index.js",
+    "seed": "node scripts/seed.js",
+    "check": "node --check server/index.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "dotenv": "^16.4.5",
+    "express": "^4.19.2",
+    "imapflow": "^1.0.164",
+    "mailparser": "^3.7.1",
+    "multer": "^2.2.0"
+  }
+}

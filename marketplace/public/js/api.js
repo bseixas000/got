@@ -1,0 +1,64 @@
+// Cliente de API minimalista compartilhado entre catalogo e admin.
+window.API = (function () {
+  const TOKEN_KEY = 'mkt_admin_token';
+
+  function getToken() {
+    return localStorage.getItem(TOKEN_KEY) || '';
+  }
+  function setToken(t) {
+    if (t) localStorage.setItem(TOKEN_KEY, t);
+    else localStorage.removeItem(TOKEN_KEY);
+  }
+
+  async function req(method, url, { body, auth = false, isForm = false } = {}) {
+    const headers = {};
+    if (auth) headers['Authorization'] = 'Bearer ' + getToken();
+    let payload = body;
+    if (body && !isForm) {
+      headers['Content-Type'] = 'application/json';
+      payload = JSON.stringify(body);
+    }
+    const res = await fetch(url, { method, headers, body: payload });
+    const text = await res.text();
+    let data = null;
+    try {
+      data = text ? JSON.parse(text) : null;
+    } catch {
+      data = { raw: text };
+    }
+    if (!res.ok) {
+      const err = new Error((data && data.error) || res.statusText);
+      err.status = res.status;
+      throw err;
+    }
+    return data;
+  }
+
+  return {
+    getToken,
+    setToken,
+    // Publico
+    listAds: (params = {}) => {
+      const q = new URLSearchParams(Object.entries(params).filter(([, v]) => v != null && v !== ''));
+      return req('GET', '/api/ads?' + q.toString());
+    },
+    getAd: (id) => req('GET', '/api/ads/' + id),
+    categories: () => req('GET', '/api/categories'),
+    // Admin
+    login: (password) => req('POST', '/api/admin/login', { body: { password } }),
+    logout: () => req('POST', '/api/admin/logout', { auth: true }),
+    stats: () => req('GET', '/api/admin/stats', { auth: true }),
+    adminAds: (params = {}) => {
+      const q = new URLSearchParams(Object.entries(params).filter(([, v]) => v != null && v !== ''));
+      return req('GET', '/api/admin/ads?' + q.toString(), { auth: true });
+    },
+    createAd: (formData) => req('POST', '/api/admin/ads', { body: formData, auth: true, isForm: true }),
+    updateAd: (id, patch) => req('PUT', '/api/admin/ads/' + id, { body: patch, auth: true }),
+    addImages: (id, formData) => req('POST', `/api/admin/ads/${id}/images`, { body: formData, auth: true, isForm: true }),
+    removeImage: (id, image) => req('DELETE', `/api/admin/ads/${id}/images`, { body: { image }, auth: true }),
+    approve: (id) => req('POST', `/api/admin/ads/${id}/approve`, { auth: true }),
+    reject: (id) => req('POST', `/api/admin/ads/${id}/reject`, { auth: true }),
+    archive: (id) => req('POST', `/api/admin/ads/${id}/archive`, { auth: true }),
+    remove: (id) => req('DELETE', '/api/admin/ads/' + id, { auth: true }),
+  };
+})();
