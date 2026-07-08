@@ -8,6 +8,12 @@ de anúncios (`marketplace/`) usando **Vercel** (hospedagem + funções serverle
 > [`PROMPT-COWORK.md`](./PROMPT-COWORK.md). O agente vai seguir os documentos deste pacote,
 > na ordem, e pausar nos pontos que exigem uma ação sua (criar conta, colar chave, etc.).
 
+> ✅ **As mudanças de código já foram aplicadas neste repositório** (adaptador Supabase,
+> Storage, auth sem estado, webhook do Telegram, cron de e-mail, `api/index.js`, `vercel.json`
+> — tudo commitado e testado no modo local). Portanto o Cowork **não precisa reaplicar o
+> documento `02-adaptacao-codigo.md`** — ele fica como referência do que mudou. O trabalho do
+> Cowork é só **01 (Supabase) + 03 (Vercel) + 04 (checklist)**.
+
 ---
 
 ## Por que não é só "subir a pasta"
@@ -59,9 +65,9 @@ Siga os documentos nesta ordem:
 
 1. **[`01-supabase.md`](./01-supabase.md)** — criar projeto Supabase, rodar o schema (`schema.sql`)
    e criar o bucket de imagens. Coletar `SUPABASE_URL` e `SERVICE_ROLE_KEY`.
-2. **[`02-adaptacao-codigo.md`](./02-adaptacao-codigo.md)** — aplicar as mudanças de código
-   (adaptador Supabase, Storage, auth por token assinado, webhook do Telegram, cron de e-mail).
-   Todos os arquivos vêm com o conteúdo pronto para colar.
+2. **[`02-adaptacao-codigo.md`](./02-adaptacao-codigo.md)** — 📎 *referência (JÁ APLICADO)*.
+   Descreve as mudanças de código que já estão no repositório. Não precisa reaplicar; sirva-se
+   dele só para entender/depurar o que mudou.
 3. **[`03-vercel.md`](./03-vercel.md)** — subir no Vercel, configurar variáveis de ambiente,
    registrar o webhook do Telegram e o Vercel Cron.
 4. **[`04-checklist.md`](./04-checklist.md)** — testes de fumaça e verificação final.

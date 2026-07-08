@@ -47,8 +47,10 @@ async function downloadMedia(mediaId) {
 }
 
 whatsappRouter.post('/', async (req, res) => {
-  // Responde rapido: a Meta reenvia se demorar.
-  res.sendStatus(200);
+  // IMPORTANTE (serverless): faca todo o trabalho assincrono ANTES de responder.
+  // No Vercel a funcao e congelada assim que a resposta e enviada; se respondessemos
+  // 200 antes do upload + insert, esse trabalho seria morto no meio. Respondemos 200 no
+  // final (inclusive em caso de erro) para a Meta nao reenviar/derrubar o webhook.
   try {
     const entry = req.body?.entry?.[0];
     const change = entry?.changes?.[0]?.value;
@@ -67,6 +69,8 @@ whatsappRouter.post('/', async (req, res) => {
     }
   } catch (err) {
     console.error('[whatsapp] webhook:', err.message);
+  } finally {
+    res.sendStatus(200);
   }
 });
 

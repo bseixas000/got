@@ -9,12 +9,17 @@ repositório aberto. Ele contém a tarefa e aponta para o pacote de instruções
 Tarefa: fazer o deploy da plataforma de anúncios que está na pasta `marketplace/`
 usando Vercel (hospedagem + funções serverless) e Supabase (Postgres + Storage).
 
+IMPORTANTE: as mudanças de código já foram aplicadas e commitadas neste repositório
+(adaptador Supabase, Storage, auth sem estado, webhook do Telegram, cron de e-mail,
+api/index.js, vercel.json). NÃO reaplique o documento 02 — ele é só referência.
+
 Siga, na ordem, os documentos em `marketplace/cowork-deploy/`:
-  1. README.md              (visão geral e arquitetura alvo)
-  2. 01-supabase.md         (criar projeto, rodar schema.sql, criar bucket)
-  3. 02-adaptacao-codigo.md (aplicar as mudanças de código já prontas)
-  4. 03-vercel.md           (deploy, variáveis, webhook do Telegram, cron)
-  5. 04-checklist.md        (testes finais)
+  1. README.md      (visão geral e arquitetura alvo)
+  2. 01-supabase.md (criar projeto, rodar schema.sql, criar bucket, coletar chaves)
+  3. 03-vercel.md   (importar repo com Root Directory = marketplace, env vars,
+                     deploy, registrar webhook do Telegram, cron)
+  4. 04-checklist.md (testes finais)
+  (02-adaptacao-codigo.md = referência do que já mudou; use só para depurar.)
 
 Regras:
 - Não exponha a chave service_role do Supabase no frontend; use-a só nas funções serverless.

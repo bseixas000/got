@@ -447,6 +447,13 @@ export default app;
 
 Processa **uma** atualização por requisição (sem loop). Reaproveita o parser/ingest.
 
+> 📎 **Trecho ilustrativo — a versão final já está commitada** em
+> `server/routes/telegram-webhook.js`. Diferença importante: em serverless o trabalho
+> assíncrono (download da imagem + insert) precisa terminar **antes** de responder `200`,
+> pois o Vercel congela a função ao enviar a resposta. O código real faz
+> `await handleUpdate(...)` e só então `res.sendStatus(200)` (o mesmo vale para o webhook do
+> WhatsApp). Use o arquivo do repositório como fonte da verdade.
+
 ```js
 import { Router } from 'express';
 import { config } from '../config.js';
