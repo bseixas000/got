@@ -7,31 +7,46 @@ repositório aberto. Ele contém a tarefa e aponta para o pacote de instruções
 
 ```text
 Tarefa: fazer o deploy da plataforma de anúncios que está na pasta `marketplace/`
-usando Vercel (hospedagem + funções serverless) e Supabase (Postgres + Storage).
+(branch claude/marketplace-admin-automation-w2vaxc) usando Vercel (hospedagem +
+funções serverless) e Supabase (Postgres + Storage).
 
-IMPORTANTE: as mudanças de código já foram aplicadas e commitadas neste repositório
-(adaptador Supabase, Storage, auth sem estado, webhook do Telegram, cron de e-mail,
-api/index.js, vercel.json). NÃO reaplique o documento 02 — ele é só referência.
+IMPORTANTE: TODO o código já está pronto e commitado neste repositório (adaptador
+Supabase, Storage de imagens, auth sem estado, webhook do Telegram, cron de e-mail,
+extração por IA via OpenRouter, api/index.js, vercel.json). NÃO reescreva código.
+Este é um trabalho de INFRA/DEPLOY. O documento 02 é só referência.
 
-Siga, na ordem, os documentos em `marketplace/cowork-deploy/`:
-  1. README.md      (visão geral e arquitetura alvo)
-  2. 01-supabase.md (criar projeto, rodar schema.sql, criar bucket, coletar chaves)
-  3. 03-vercel.md   (importar repo com Root Directory = marketplace, env vars,
-                     deploy, registrar webhook do Telegram, cron)
-  4. 04-checklist.md (testes finais)
-  (02-adaptacao-codigo.md = referência do que já mudou; use só para depurar.)
+Faça, na ordem:
+  1. Leia marketplace/cowork-deploy/README.md (arquitetura) e me diga o plano.
+  2. Supabase (marketplace/cowork-deploy/01-supabase.md):
+     - crie o projeto; no SQL Editor rode marketplace/cowork-deploy/schema.sql;
+     - crie um bucket de Storage PÚBLICO chamado "ad-images";
+     - colete SUPABASE_URL e a chave service_role.
+  3. Vercel (marketplace/cowork-deploy/03-vercel.md):
+     - importe o repo; defina Root Directory = "marketplace" (CRÍTICO, o app está na subpasta);
+     - Framework Preset = Other; sem build command;
+     - configure as Environment Variables (ver marketplace/cowork-deploy/.env.vercel.example):
+         OBRIGATÓRIAS: SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, ADMIN_PASSWORD, AUTH_SECRET
+         RECOMENDADAS: SUPABASE_BUCKET=ad-images, INGEST_MODE=backlog
+         OPCIONAIS: TELEGRAM_BOT_TOKEN + TELEGRAM_WEBHOOK_SECRET + TELEGRAM_MODE=webhook,
+                    IMAP_* + CRON_SECRET, OPENROUTER_API_KEY (+OPENROUTER_MODEL) p/ extração por IA,
+                    WHATSAPP_*;
+       (gere segredos com: openssl rand -hex 32)
+     - faça o deploy; depois preencha PUBLIC_URL com a URL final e faça redeploy.
+  4. Se usar Telegram: rode marketplace/cowork-deploy/scripts/set-telegram-webhook.mjs
+     para registrar o webhook (instruções no 03-vercel.md).
+  5. Rode o marketplace/cowork-deploy/04-checklist.md (testes de fumaça).
 
 Regras:
-- Não exponha a chave service_role do Supabase no frontend; use-a só nas funções serverless.
-- Preserve o funcionamento local (npm start): crie arquivos novos e selecione a
-  implementação por variável de ambiente, sem apagar o db.js em JSON.
-- Pause e me peça a ação sempre que precisar de algo meu: criar conta Supabase/Vercel,
-  colar uma chave, escolher o nome do projeto, ou aprovar um custo (ex.: plano Pro do Vercel
-  para o cron de minuto).
-- Ao final, me entregue: a URL pública do catálogo, a URL do painel /admin, e um resumo do
-  que foi configurado. Faça commit das mudanças de código numa branch e me diga qual.
+- NUNCA exponha a chave service_role do Supabase no frontend/bundle; ela só entra nas
+  Environment Variables do Vercel (funções serverless).
+- Pause e me peça ação sempre que precisar de algo meu: criar/logar conta Supabase ou
+  Vercel, colar uma chave, escolher nome do projeto, ou aprovar custo (ex.: plano Pro do
+  Vercel para cron de minuto; sem Pro, use o cron diário ou pule o e-mail por enquanto).
+- Não precisa alterar código. Se algo no deploy exigir um ajuste de código, me avise antes.
+- Ao final, me entregue: a URL do catálogo (/), a URL do painel (/admin) e a senha usada,
+  e um resumo do que foi configurado (backend, canais ativos, IA on/off).
 
-Comece lendo `marketplace/cowork-deploy/README.md` e me diga o plano antes de executar.
+Comece lendo marketplace/cowork-deploy/README.md e me apresente o plano antes de executar.
 ```
 
 ---
