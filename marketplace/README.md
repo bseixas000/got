@@ -128,12 +128,26 @@ marketplace/
 - `POST /api/admin/ads/:id/images` / `DELETE .../images` — gerenciar fotos
 - `DELETE /api/admin/ads/:id` — excluir
 
-## Melhorar a extração com IA (opcional)
+## Extração com IA (OpenRouter) — opcional
 
-Toda a lógica de "ler o texto e extrair título/preço/descrição" está em
-`server/ingest/parser.js`, na função `parseAd()`. Hoje ela usa regras (regex). Para usar um
-LLM, basta trocar a implementação dessa função mantendo o mesmo retorno
-(`{title, price, priceText, description, category, confident}`).
+Além do parser por regras (`server/ingest/parser.js`), há extração por **IA via OpenRouter**
+(`server/ingest/ai-parser.js`). Quando ativada, a IA lê título/preço/descrição/categoria a
+partir do texto **e da própria imagem** (visão), com **fallback automático para o regex** se
+falhar ou não estiver configurada.
+
+Para ativar, defina no `.env`:
+
+```bash
+OPENROUTER_API_KEY=sk-or-...            # pegue em https://openrouter.ai/keys
+OPENROUTER_MODEL=openai/gpt-4o-mini     # ou anthropic/claude-3.5-sonnet, google/gemini-flash-1.5, etc.
+OPENROUTER_VISION=true                  # enviar a imagem ao modelo (precisa de URL pública: Supabase ou PUBLIC_URL)
+```
+
+Notas:
+- A **visão** só é usada quando a imagem tem URL pública (no Supabase Storage isso é automático;
+  localmente, defina `PUBLIC_URL`). Sem URL pública, a IA extrai só do texto.
+- O formato de retorno é o mesmo do regex, então o resto do sistema não muda.
+- Custo e limites são os do seu modelo escolhido no OpenRouter.
 
 ## Notas de segurança
 

@@ -82,6 +82,21 @@ export const config = {
     token: process.env.WHATSAPP_TOKEN || '',
     phoneId: process.env.WHATSAPP_PHONE_ID || '',
   },
+
+  // Extracao por IA via OpenRouter (compativel com a API da OpenAI).
+  // Quando ativa, e usada no lugar do parser por regex para ler titulo/preco/
+  // descricao da legenda/e-mail (e da propria imagem, se tiver URL publica).
+  // Cai no regex automaticamente se falhar ou nao estiver configurada.
+  ai: {
+    apiKey: process.env.OPENROUTER_API_KEY || '',
+    model: process.env.OPENROUTER_MODEL || 'openai/gpt-4o-mini',
+    baseUrl: (process.env.OPENROUTER_BASE_URL || 'https://openrouter.ai/api/v1').replace(/\/$/, ''),
+    vision: bool(process.env.OPENROUTER_VISION, true),
+    appName: process.env.OPENROUTER_APP_NAME || 'Marketplace de Anuncios',
+    get enabled() {
+      return Boolean(this.apiKey);
+    },
+  },
 };
 
 // Monta uma URL absoluta para um caminho relativo (ex.: uploads/x.jpg).

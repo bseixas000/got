@@ -36,7 +36,14 @@ app.use('/webhook/telegram', telegramWebhook);
 app.use('/webhook/whatsapp', whatsappRouter);
 
 // Healthcheck
-app.get('/health', (_req, res) => res.json({ ok: true, ingest: activeChannels(), backend: config.supabase.enabled ? 'supabase' : 'json' }));
+app.get('/health', (_req, res) =>
+  res.json({
+    ok: true,
+    ingest: activeChannels(),
+    backend: config.supabase.enabled ? 'supabase' : 'json',
+    ai: config.ai.enabled ? config.ai.model : false,
+  })
+);
 
 // Frontend estatico: /  -> catalogo,  /admin -> painel
 app.use(express.static(config.publicDir, { extensions: ['html'] }));

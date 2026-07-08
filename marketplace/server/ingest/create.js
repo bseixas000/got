@@ -2,7 +2,7 @@
 // Aplica o parser e respeita o modo de ingestao (backlog x auto).
 import * as store from '../store.js';
 import { config } from '../config.js';
-import { parseAd } from './parser.js';
+import { parseAdSmart } from './ai-parser.js';
 
 /**
  * @param {object} input
@@ -15,7 +15,9 @@ import { parseAd } from './parser.js';
  * @returns {Promise<{ad: object, parsed: object, autoPublished: boolean}>}
  */
 export async function ingestAd({ text = '', subject = '', imagePaths = [], source, sourceMeta = null, contact = null }) {
-  const parsed = parseAd(text, subject);
+  // Usa IA (OpenRouter) quando configurada — inclusive lendo a imagem — com
+  // fallback automatico para o parser por regex.
+  const parsed = await parseAdSmart({ text, subject, imagePaths });
 
   // Modo "auto": publica direto quando o parser tem confianca (titulo + preco).
   const autoPublished = config.ingestMode === 'auto' && parsed.confident;
@@ -33,6 +35,8 @@ export async function ingestAd({ text = '', subject = '', imagePaths = [], sourc
     status: autoPublished ? 'published' : 'backlog',
   });
 
-  console.log(`[ingest] novo anuncio via ${source}: "${ad.title}" (${ad.images.length} img) -> ${ad.status}`);
+  console.log(
+    `[ingest] novo anuncio via ${source} (parser: ${parsed.via}): "${ad.title}" (${ad.images.length} img) -> ${ad.status}`
+  );
   return { ad, parsed, autoPublished };
 }

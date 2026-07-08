@@ -14,6 +14,7 @@ app.listen(config.port, () => {
   console.log(`  Painel (admin):      http://localhost:${config.port}/admin`);
   console.log(`  Backend de dados:    ${config.supabase.enabled ? 'Supabase' : 'arquivo JSON (local)'}`);
   console.log(`  Modo de ingestao:    ${config.ingestMode}`);
+  console.log(`  Extracao por IA:     ${config.ai.enabled ? config.ai.model + ' (OpenRouter)' : 'desligada (regex)'}`);
   const channels = activeChannels();
   console.log(`  Canais ativos:       ${channels.length ? channels.join(', ') : 'nenhum (configure o .env)'}`);
   if (config.adminPassword === 'troque-esta-senha') {
