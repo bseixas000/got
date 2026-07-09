@@ -22,9 +22,25 @@ async function persistUploads(files = []) {
   return Promise.all(files.map((f) => saveBuffer(f.buffer, { mime: f.mimetype, name: f.originalname })));
 }
 
+// Dias que o anuncio esta (ou ficou) no catalogo.
+function daysInCatalog(ad) {
+  const start = new Date(ad.publishedAt || ad.createdAt).getTime();
+  const end = ad.soldAt ? new Date(ad.soldAt).getTime() : Date.now();
+  return Math.max(0, Math.floor((end - start) / 86400000));
+}
+
 // Converte anuncio completo (inclui campos internos) para o admin.
-function adminView(ad) {
-  return { ...publicView(ad), status: ad.status, source: ad.source, sourceMeta: ad.sourceMeta, updatedAt: ad.updatedAt };
+function adminView(ad, extra = {}) {
+  return {
+    ...publicView(ad),
+    status: ad.status,
+    source: ad.source,
+    sourceMeta: ad.sourceMeta,
+    updatedAt: ad.updatedAt,
+    soldAt: ad.soldAt || null,
+    daysInCatalog: daysInCatalog(ad),
+    ...extra,
+  };
 }
 
 // ---- Login / logout ------------------------------------------------------
@@ -54,9 +70,33 @@ router.get('/stats', async (_req, res, next) => {
 
 router.get('/ads', async (req, res, next) => {
   try {
-    const { status, search, source, sort } = req.query;
-    const ads = await store.listAds({ status: status || undefined, search, source, sort });
-    res.json({ ads: ads.map(adminView), count: ads.length });
+    const { status, search, source, sort, category, sold, from, to } = req.query;
+    const soldFilter = sold === 'true' ? true : sold === 'false' ? false : undefined;
+    const ads = await store.listAds({
+      status: status || undefined,
+      search,
+      source,
+      sort,
+      category,
+      sold: soldFilter,
+      from,
+      to,
+    });
+
+    // Contagem de reservas + reserva ativa por anuncio (uma consulta so).
+    const all = await store.listReservations({});
+    const now = Date.now();
+    const countMap = new Map();
+    const activeSet = new Set();
+    for (const r of all) {
+      countMap.set(r.adId, (countMap.get(r.adId) || 0) + 1);
+      if (r.status === 'active' && new Date(r.expiresAt).getTime() > now) activeSet.add(r.adId);
+    }
+
+    res.json({
+      ads: ads.map((a) => adminView(a, { reserveCount: countMap.get(a.id) || 0, reserved: activeSet.has(a.id) })),
+      count: ads.length,
+    });
   } catch (err) {
     next(err);
   }
@@ -66,7 +106,21 @@ router.get('/ads/:id', async (req, res, next) => {
   try {
     const ad = await store.getAd(req.params.id);
     if (!ad) return res.status(404).json({ error: 'Nao encontrado' });
-    res.json(adminView(ad));
+    const [reservations, active] = await Promise.all([
+      store.listReservations({ adId: ad.id }),
+      store.activeReservation(ad.id),
+    ]);
+    res.json(adminView(ad, { reserveCount: reservations.length, reserved: Boolean(active) }));
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Reservas de um anuncio (CPF ja vem mascarado do store).
+router.get('/ads/:id/reservations', async (req, res, next) => {
+  try {
+    const reservations = await store.listReservations({ adId: req.params.id });
+    res.json({ reservations });
   } catch (err) {
     next(err);
   }
@@ -89,7 +143,7 @@ router.post('/ads', upload.array('images', 12), async (req, res, next) => {
       source: 'manual',
       status: b.status === 'published' ? 'published' : 'backlog',
     });
-    res.status(201).json(adminView(ad));
+    res.status(201).json(adminView(ad, { reserveCount: 0, reserved: false }));
   } catch (err) {
     next(err);
   }
@@ -133,11 +187,10 @@ router.delete('/ads/:id/images', async (req, res, next) => {
     const ad = await store.getAd(req.params.id);
     if (!ad) return res.status(404).json({ error: 'Nao encontrado' });
     const target = req.body?.image;
-    // Aceita tanto a URL absoluta quanto o caminho relativo salvo no anuncio.
     const match = ad.images.find((img) => img === target || absoluteEquals(img, target));
-    const next2 = ad.images.filter((img) => img !== match);
+    const nextImages = ad.images.filter((img) => img !== match);
     if (match) await removeImages([match]);
-    const updated = await store.updateAd(ad.id, { images: next2 });
+    const updated = await store.updateAd(ad.id, { images: nextImages });
     res.json(adminView(updated));
   } catch (err) {
     next(err);
@@ -152,7 +205,7 @@ function absoluteEquals(stored, incoming) {
 }
 
 // ---- Acoes de fluxo: aprovar / rejeitar / arquivar ----------------------
-async function setStatus(req, res, next, status, okMsg) {
+async function setStatus(req, res, next, status) {
   try {
     const ad = await store.updateAd(req.params.id, { status });
     if (!ad) return res.status(404).json({ error: 'Nao encontrado' });
@@ -164,6 +217,41 @@ async function setStatus(req, res, next, status, okMsg) {
 router.post('/ads/:id/approve', (req, res, next) => setStatus(req, res, next, 'published'));
 router.post('/ads/:id/reject', (req, res, next) => setStatus(req, res, next, 'rejected'));
 router.post('/ads/:id/archive', (req, res, next) => setStatus(req, res, next, 'archived'));
+
+// ---- Confirmar venda / desfazer -----------------------------------------
+router.post('/ads/:id/sell', async (req, res, next) => {
+  try {
+    const ad = await store.updateAd(req.params.id, { soldAt: new Date().toISOString() });
+    if (!ad) return res.status(404).json({ error: 'Nao encontrado' });
+    // Confirma a reserva ativa (se houver) como venda concluida.
+    const active = await store.activeReservation(ad.id);
+    if (active) await store.updateReservation(active.id, { status: 'confirmed' });
+    res.json(adminView(ad, { reserved: false }));
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post('/ads/:id/unsell', async (req, res, next) => {
+  try {
+    const ad = await store.updateAd(req.params.id, { soldAt: null });
+    if (!ad) return res.status(404).json({ error: 'Nao encontrado' });
+    res.json(adminView(ad));
+  } catch (err) {
+    next(err);
+  }
+});
+
+// ---- Liberar uma reserva manualmente ------------------------------------
+router.post('/reservations/:id/release', async (req, res, next) => {
+  try {
+    const r = await store.updateReservation(req.params.id, { status: 'released' });
+    if (!r) return res.status(404).json({ error: 'Reserva nao encontrada' });
+    res.json({ ok: true, reservation: r });
+  } catch (err) {
+    next(err);
+  }
+});
 
 // ---- Excluir anuncio (remove tambem as imagens) -------------------------
 router.delete('/ads/:id', async (req, res, next) => {

@@ -15,3 +15,11 @@ export const deleteAd = impl.deleteAd;
 export const addImages = impl.addImages;
 export const stats = impl.stats;
 export const categories = impl.categories;
+
+// Reservas
+export const createReservation = impl.createReservation;
+export const getReservation = impl.getReservation;
+export const listReservations = impl.listReservations;
+export const updateReservation = impl.updateReservation;
+export const activeReservation = impl.activeReservation;
+export const releaseExpiredReservations = impl.releaseExpiredReservations;

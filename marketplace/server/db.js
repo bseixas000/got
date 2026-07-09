@@ -6,7 +6,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { config } from './config.js';
 
-const EMPTY = { ads: [], meta: { version: 1 } };
+const EMPTY = { ads: [], reservations: [], meta: { version: 2, refSeq: 0 } };
 
 let state = null; // cache em memoria
 let writeChain = Promise.resolve(); // serializa as gravacoes
@@ -21,7 +21,13 @@ function load() {
   try {
     const raw = fs.readFileSync(config.dbFile, 'utf8');
     const parsed = JSON.parse(raw);
-    state = { ...EMPTY, ...parsed, ads: Array.isArray(parsed.ads) ? parsed.ads : [] };
+    state = {
+      ...EMPTY,
+      ...parsed,
+      ads: Array.isArray(parsed.ads) ? parsed.ads : [],
+      reservations: Array.isArray(parsed.reservations) ? parsed.reservations : [],
+      meta: { ...EMPTY.meta, ...(parsed.meta || {}) },
+    };
   } catch {
     state = structuredClone(EMPTY);
   }
@@ -61,9 +67,16 @@ export function newId() {
 
 const nowIso = () => new Date().toISOString();
 
+// Gera o proximo codigo sequencial do anuncio: NNB-000001, NNB-000002, ...
+function nextRef() {
+  const d = db();
+  d.meta.refSeq = (d.meta.refSeq || 0) + 1;
+  return 'NNB-' + String(d.meta.refSeq).padStart(6, '0');
+}
+
 // ---- Operacoes sobre anuncios -------------------------------------------
 
-export function listAds({ status, search, category, source, sort = 'recent' } = {}) {
+export function listAds({ status, search, category, source, sort = 'recent', sold, from, to } = {}) {
   let ads = db().ads.slice();
 
   if (status) {
@@ -72,13 +85,18 @@ export function listAds({ status, search, category, source, sort = 'recent' } = 
   }
   if (source) ads = ads.filter((a) => a.source === source);
   if (category) ads = ads.filter((a) => (a.category || '').toLowerCase() === category.toLowerCase());
+  if (sold === true) ads = ads.filter((a) => a.soldAt);
+  else if (sold === false) ads = ads.filter((a) => !a.soldAt);
+  if (from) ads = ads.filter((a) => a.createdAt >= from);
+  if (to) ads = ads.filter((a) => a.createdAt <= to);
   if (search) {
     const q = search.toLowerCase();
     ads = ads.filter(
       (a) =>
         (a.title || '').toLowerCase().includes(q) ||
         (a.description || '').toLowerCase().includes(q) ||
-        (a.category || '').toLowerCase().includes(q)
+        (a.category || '').toLowerCase().includes(q) ||
+        (a.ref || '').toLowerCase().includes(q)
     );
   }
 
@@ -106,6 +124,7 @@ export function createAd(data = {}) {
   const ts = nowIso();
   const ad = {
     id: newId(),
+    ref: data.ref || nextRef(),
     title: data.title?.trim() || 'Anuncio sem titulo',
     price: typeof data.price === 'number' && !Number.isNaN(data.price) ? data.price : null,
     priceText: data.priceText || (typeof data.price === 'number' ? String(data.price) : ''),
@@ -117,6 +136,7 @@ export function createAd(data = {}) {
     status: data.status || 'backlog', // backlog | published | rejected | archived
     source: data.source || 'manual', // manual | telegram | email | whatsapp
     sourceMeta: data.sourceMeta || null,
+    soldAt: data.soldAt || null,
     createdAt: ts,
     updatedAt: ts,
     publishedAt: data.status === 'published' ? ts : null,
@@ -130,7 +150,7 @@ export function updateAd(id, patch = {}) {
   const ad = getAd(id);
   if (!ad) return null;
 
-  const allowed = ['title', 'price', 'priceText', 'currency', 'description', 'category', 'contact', 'images', 'status'];
+  const allowed = ['title', 'price', 'priceText', 'currency', 'description', 'category', 'contact', 'images', 'status', 'soldAt'];
   for (const key of allowed) {
     if (key in patch) ad[key] = patch[key];
   }
@@ -142,10 +162,12 @@ export function updateAd(id, patch = {}) {
 }
 
 export function deleteAd(id) {
-  const ads = db().ads;
-  const idx = ads.findIndex((a) => a.id === id);
+  const d = db();
+  const idx = d.ads.findIndex((a) => a.id === id);
   if (idx === -1) return null;
-  const [removed] = ads.splice(idx, 1);
+  const [removed] = d.ads.splice(idx, 1);
+  // Remove tambem as reservas do anuncio.
+  d.reservations = d.reservations.filter((r) => r.adId !== id);
   persist();
   return removed;
 }
@@ -168,6 +190,7 @@ export function stats() {
     published: by('published'),
     rejected: by('rejected'),
     archived: by('archived'),
+    sold: ads.filter((a) => a.soldAt).length,
   };
 }
 
@@ -175,6 +198,77 @@ export function categories() {
   const set = new Set();
   for (const a of db().ads) if (a.category && a.status === 'published') set.add(a.category);
   return [...set].sort((a, b) => a.localeCompare(b));
+}
+
+// ---- Reservas -----------------------------------------------------------
+
+export function createReservation(data = {}) {
+  // Uma reserva ativa por anuncio (equivalente ao indice unico parcial do Postgres).
+  if (activeReservation(data.adId)) {
+    const err = new Error('Anuncio ja reservado');
+    err.code = 'RESERVED';
+    throw err;
+  }
+  const ts = nowIso();
+  const reservation = {
+    id: newId(),
+    adId: data.adId,
+    buyerName: data.buyerName || '',
+    buyerEmail: data.buyerEmail || '',
+    cpfMasked: data.cpfMasked || null, // NUNCA o CPF completo
+    status: data.status || 'active', // active | released | confirmed | expired
+    pixTxid: data.pixTxid || null,
+    amount: typeof data.amount === 'number' ? data.amount : null,
+    createdAt: ts,
+    expiresAt: data.expiresAt,
+  };
+  db().reservations.push(reservation);
+  persist();
+  return reservation;
+}
+
+export function getReservation(id) {
+  return db().reservations.find((r) => r.id === id) || null;
+}
+
+export function listReservations({ adId, status } = {}) {
+  let rs = db().reservations.slice();
+  if (adId) rs = rs.filter((r) => r.adId === adId);
+  if (status) rs = rs.filter((r) => r.status === status);
+  rs.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  return rs;
+}
+
+export function updateReservation(id, patch = {}) {
+  const r = getReservation(id);
+  if (!r) return null;
+  if ('status' in patch) r.status = patch.status;
+  persist();
+  return r;
+}
+
+// Reserva ativa (nao expirada) de um anuncio, ou null.
+export function activeReservation(adId) {
+  const now = Date.now();
+  return (
+    db().reservations.find(
+      (r) => r.adId === adId && r.status === 'active' && new Date(r.expiresAt).getTime() > now
+    ) || null
+  );
+}
+
+// Marca como expiradas as reservas ativas cujo prazo passou. Retorna a quantidade.
+export function releaseExpiredReservations() {
+  const now = Date.now();
+  let n = 0;
+  for (const r of db().reservations) {
+    if (r.status === 'active' && new Date(r.expiresAt).getTime() <= now) {
+      r.status = 'expired';
+      n++;
+    }
+  }
+  if (n) persist();
+  return n;
 }
 
 // Exposto para os testes/seed.

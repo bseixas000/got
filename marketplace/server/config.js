@@ -37,6 +37,9 @@ export const config = {
   currency: process.env.CURRENCY || 'BRL',
   locale: process.env.LOCALE || 'pt-BR',
 
+  // Janela de reserva (horas) antes da liberacao automatica.
+  reserveHours: Math.max(1, Number(process.env.RESERVE_HOURS) || 8),
+
   dataDir: path.join(ROOT, 'data'),
   dbFile: path.join(ROOT, 'data', 'db.json'),
   uploadsDir: path.join(ROOT, 'data', 'uploads'),
@@ -95,6 +98,33 @@ export const config = {
     appName: process.env.OPENROUTER_APP_NAME || 'Marketplace de Anuncios',
     get enabled() {
       return Boolean(this.apiKey);
+    },
+  },
+
+  // Pix estatico (BR Code) para o botao Reservar. Parametrizado por ambiente.
+  pix: {
+    key: process.env.PIX_KEY || '',
+    merchantName: process.env.PIX_MERCHANT_NAME || '',
+    merchantCity: process.env.PIX_MERCHANT_CITY || '',
+    description: process.env.PIX_DESCRIPTION || '',
+    get enabled() {
+      return Boolean(this.key && this.merchantName && this.merchantCity);
+    },
+  },
+
+  // Envio de e-mail (SMTP) para mandar o QR/copia-e-cola ao comprador.
+  // SMTP_USER/PASSWORD caem para as credenciais do IMAP se vazias.
+  smtp: {
+    host: process.env.SMTP_HOST || 'smtp.gmail.com',
+    port: Number(process.env.SMTP_PORT) || 465,
+    user: process.env.SMTP_USER || process.env.IMAP_USER || '',
+    password: process.env.SMTP_PASSWORD || process.env.IMAP_PASSWORD || '',
+    from: process.env.MAIL_FROM || process.env.SMTP_USER || process.env.IMAP_USER || '',
+    get secure() {
+      return this.port === 465;
+    },
+    get enabled() {
+      return Boolean(this.user && this.password);
     },
   },
 };

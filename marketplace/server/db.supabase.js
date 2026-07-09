@@ -4,11 +4,13 @@ import { config } from './config.js';
 import { supabase } from './lib/supabase.js';
 
 const TABLE = 'ads';
+const RES = 'reservations';
 
 // Converte a linha (snake_case do Postgres) para o formato usado pelas rotas (camelCase).
 const rowToAd = (r) =>
   r && {
     id: r.id,
+    ref: r.ref || null,
     title: r.title,
     price: r.price === null || r.price === undefined ? null : Number(r.price),
     priceText: r.price_text || '',
@@ -20,24 +22,45 @@ const rowToAd = (r) =>
     status: r.status,
     source: r.source,
     sourceMeta: r.source_meta || null,
+    soldAt: r.sold_at || null,
     createdAt: r.created_at,
     updatedAt: r.updated_at,
     publishedAt: r.published_at,
   };
 
+const rowToReservation = (r) =>
+  r && {
+    id: r.id,
+    adId: r.ad_id,
+    buyerName: r.buyer_name || '',
+    buyerEmail: r.buyer_email || '',
+    cpfMasked: r.cpf_masked || null,
+    status: r.status,
+    pixTxid: r.pix_txid || null,
+    amount: r.amount === null || r.amount === undefined ? null : Number(r.amount),
+    createdAt: r.created_at,
+    expiresAt: r.expires_at,
+  };
+
 // Remove caracteres que quebrariam a gramatica do filtro .or() do PostgREST.
 const sanitize = (s) => String(s || '').replace(/[,()]/g, ' ').trim();
 
-export async function listAds({ status, search, category, source, sort = 'recent' } = {}) {
+// ---- Anuncios -----------------------------------------------------------
+
+export async function listAds({ status, search, category, source, sort = 'recent', sold, from, to } = {}) {
   let q = supabase.from(TABLE).select('*');
   if (status) {
     q = Array.isArray(status) ? q.in('status', status) : q.eq('status', status);
   }
   if (source) q = q.eq('source', source);
   if (category) q = q.ilike('category', category);
+  if (sold === true) q = q.not('sold_at', 'is', null);
+  else if (sold === false) q = q.is('sold_at', null);
+  if (from) q = q.gte('created_at', from);
+  if (to) q = q.lte('created_at', to);
   if (search) {
     const s = sanitize(search);
-    if (s) q = q.or(`title.ilike.%${s}%,description.ilike.%${s}%,category.ilike.%${s}%`);
+    if (s) q = q.or(`title.ilike.%${s}%,description.ilike.%${s}%,category.ilike.%${s}%,ref.ilike.%${s}%`);
   }
   switch (sort) {
     case 'price_asc':
@@ -76,8 +99,11 @@ export async function createAd(data = {}) {
     status: data.status || 'backlog',
     source: data.source || 'manual',
     source_meta: data.sourceMeta || null,
+    sold_at: data.soldAt || null,
     published_at: data.status === 'published' ? new Date().toISOString() : null,
   };
+  // ref e gerado por sequence no banco; so enviamos se explicitamente fornecido (migracao).
+  if (data.ref) row.ref = data.ref;
   const { data: created, error } = await supabase.from(TABLE).insert(row).select().single();
   if (error) throw new Error(error.message);
   return rowToAd(created);
@@ -97,6 +123,7 @@ export async function updateAd(id, patch = {}) {
     contact: 'contact',
     images: 'images',
     status: 'status',
+    soldAt: 'sold_at',
   };
   const row = {};
   for (const [k, col] of Object.entries(map)) if (k in patch) row[col] = patch[k];
@@ -121,7 +148,7 @@ export async function addImages(id, relPaths = []) {
 }
 
 export async function stats() {
-  const { data, error } = await supabase.from(TABLE).select('status');
+  const { data, error } = await supabase.from(TABLE).select('status, sold_at');
   if (error) throw new Error(error.message);
   const by = (s) => data.filter((r) => r.status === s).length;
   return {
@@ -130,6 +157,7 @@ export async function stats() {
     published: by('published'),
     rejected: by('rejected'),
     archived: by('archived'),
+    sold: data.filter((r) => r.sold_at).length,
   };
 }
 
@@ -141,4 +169,79 @@ export async function categories() {
     .not('category', 'is', null);
   if (error) throw new Error(error.message);
   return [...new Set(data.map((r) => r.category))].sort((a, b) => a.localeCompare(b));
+}
+
+// ---- Reservas -----------------------------------------------------------
+
+export async function createReservation(data = {}) {
+  const row = {
+    ad_id: data.adId,
+    buyer_name: data.buyerName || '',
+    buyer_email: data.buyerEmail || '',
+    cpf_masked: data.cpfMasked || null,
+    status: data.status || 'active',
+    pix_txid: data.pixTxid || null,
+    amount: typeof data.amount === 'number' ? data.amount : null,
+    expires_at: data.expiresAt,
+  };
+  const { data: created, error } = await supabase.from(RES).insert(row).select().single();
+  if (error) {
+    // Violacao do indice unico parcial (uma reserva ativa por anuncio).
+    if (error.code === '23505') {
+      const e = new Error('Anuncio ja reservado');
+      e.code = 'RESERVED';
+      throw e;
+    }
+    throw new Error(error.message);
+  }
+  return rowToReservation(created);
+}
+
+export async function getReservation(id) {
+  const { data, error } = await supabase.from(RES).select('*').eq('id', id).maybeSingle();
+  if (error) throw new Error(error.message);
+  return rowToReservation(data);
+}
+
+export async function listReservations({ adId, status } = {}) {
+  let q = supabase.from(RES).select('*');
+  if (adId) q = q.eq('ad_id', adId);
+  if (status) q = q.eq('status', status);
+  q = q.order('created_at', { ascending: false });
+  const { data, error } = await q;
+  if (error) throw new Error(error.message);
+  return (data || []).map(rowToReservation);
+}
+
+export async function updateReservation(id, patch = {}) {
+  const row = {};
+  if ('status' in patch) row.status = patch.status;
+  const { data, error } = await supabase.from(RES).update(row).eq('id', id).select().maybeSingle();
+  if (error) throw new Error(error.message);
+  return rowToReservation(data);
+}
+
+export async function activeReservation(adId) {
+  const { data, error } = await supabase
+    .from(RES)
+    .select('*')
+    .eq('ad_id', adId)
+    .eq('status', 'active')
+    .gt('expires_at', new Date().toISOString())
+    .order('created_at', { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (error) throw new Error(error.message);
+  return rowToReservation(data);
+}
+
+export async function releaseExpiredReservations() {
+  const { data, error } = await supabase
+    .from(RES)
+    .update({ status: 'expired' })
+    .eq('status', 'active')
+    .lte('expires_at', new Date().toISOString())
+    .select('id');
+  if (error) throw new Error(error.message);
+  return (data || []).length;
 }
