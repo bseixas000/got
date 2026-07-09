@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Painel do Operador — Anúncios</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><text y='14' font-size='14'>🏷️</text></svg>" />
   <link rel="stylesheet" href="/css/admin.css" />
 </head>
 <body>
@@ -36,13 +37,37 @@
       <button class="tab" data-status="published">Publicados</button>
       <button class="tab" data-status="rejected">Rejeitados</button>
       <button class="tab" data-status="">Todos</button>
-      <input id="admin-search" class="admin-search" type="search" placeholder="Buscar..." />
     </nav>
 
+    <div class="filters-bar">
+      <input id="admin-search" class="admin-search" type="search" placeholder="Buscar (título, descrição, código NNB-…)" />
+      <select id="filter-category" class="filter-select"><option value="">Todas categorias</option></select>
+      <select id="filter-sold" class="filter-select">
+        <option value="">Vendidos e não vendidos</option>
+        <option value="false">Só não vendidos</option>
+        <option value="true">Só vendidos</option>
+      </select>
+      <select id="filter-date" class="filter-select">
+        <option value="">Qualquer data</option>
+        <option value="1">Hoje</option>
+        <option value="7">Últimos 7 dias</option>
+        <option value="30">Últimos 30 dias</option>
+      </select>
+    </div>
+
     <main class="admin-main">
-      <div id="list" class="admin-list"><!-- cards --></div>
+      <div id="list" class="admin-rows"><!-- linhas --></div>
       <div id="admin-empty" class="admin-empty hidden">Nenhum anúncio aqui.</div>
     </main>
+  </div>
+
+  <!-- Modal: detalhe / edição do anúncio -->
+  <div id="detail-modal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-backdrop" data-close-detail></div>
+    <div class="modal-card modal-card--wide">
+      <button class="modal-close" data-close-detail aria-label="Fechar">&times;</button>
+      <div id="detail-body"><!-- editor --></div>
+    </div>
   </div>
 
   <!-- Modal: novo anuncio -->

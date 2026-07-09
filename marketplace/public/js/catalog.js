@@ -1,4 +1,4 @@
-// Catalogo do cliente: lista, busca, filtra e mostra o detalhe dos anuncios.
+// Catalogo do cliente: lista, busca, filtra, mostra o detalhe e reserva com Pix.
 (function () {
   const grid = document.getElementById('grid');
   const empty = document.getElementById('empty');
@@ -14,6 +14,9 @@
   const esc = (s = '') =>
     String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
+  const fmtDate = (iso) => (iso ? new Date(iso).toLocaleDateString('pt-BR') : '');
+  const fmtDateTime = (iso) => (iso ? new Date(iso).toLocaleString('pt-BR') : '');
+
   const debounce = (fn, ms) => {
     let t;
     return (...a) => {
@@ -28,14 +31,18 @@
       ? `<img class="card-img" src="${esc(img)}" alt="${esc(ad.title)}" loading="lazy" />`
       : `<div class="card-img card-img--empty">sem foto</div>`;
     const cat = ad.category ? `<span class="card-cat">${esc(ad.category)}</span>` : '';
+    const reservedBadge = ad.reserved ? `<span class="card-reserved">Reservado</span>` : '';
     return `
       <article class="card" data-id="${esc(ad.id)}" tabindex="0">
-        <div class="card-media">${cover}${ad.images.length > 1 ? `<span class="card-count">📷 ${ad.images.length}</span>` : ''}</div>
+        <div class="card-media">${cover}${reservedBadge}${ad.images.length > 1 ? `<span class="card-count">📷 ${ad.images.length}</span>` : ''}</div>
         <div class="card-body">
           <div class="card-price">${esc(ad.priceFormatted)}</div>
           <h3 class="card-title">${esc(ad.title)}</h3>
           <p class="card-desc">${esc((ad.description || '').slice(0, 90))}${(ad.description || '').length > 90 ? '…' : ''}</p>
-          ${cat}
+          <div class="card-meta">
+            ${cat}
+            <span class="card-ref">${esc(ad.ref || '')} · ${esc(fmtDate(ad.publishedAt || ad.createdAt))}</span>
+          </div>
         </div>
       </article>`;
   }
@@ -89,19 +96,21 @@
            </div>`
         : `<div class="gallery"><div class="gallery-main gallery-main--empty">sem foto</div></div>`;
 
-      const contact = ad.contact
-        ? `<a class="btn-contact" href="${contactHref(ad.contact)}" target="_blank" rel="noopener">Falar com o vendedor</a>`
-        : '';
+      const reserveArea = ad.reserved
+        ? `<div class="reserved-note">🔒 Reservado${ad.reservedUntil ? ` até ${esc(fmtDateTime(ad.reservedUntil))}` : ''}</div>`
+        : `<button class="btn-reserve" id="reserve-btn">Reservar com Pix</button>
+           <div id="reserve-area" class="reserve-area hidden"></div>`;
 
       modalBody.innerHTML = `
         ${gallery}
         <div class="detail">
+          <div class="detail-meta">${esc(ad.ref || '')} · Publicado em ${esc(fmtDate(ad.publishedAt || ad.createdAt))}</div>
           <div class="detail-price">${esc(ad.priceFormatted)}</div>
           <h2 class="detail-title">${esc(ad.title)}</h2>
           ${ad.category ? `<span class="card-cat">${esc(ad.category)}</span>` : ''}
           <p class="detail-desc">${esc(ad.description || '').replace(/\n/g, '<br>')}</p>
           ${ad.contact ? `<p class="detail-contact">Contato: ${esc(ad.contact)}</p>` : ''}
-          ${contact}
+          ${reserveArea}
         </div>`;
 
       // Troca de imagem na galeria
@@ -112,17 +121,84 @@
           t.classList.add('active');
         });
       });
+
+      const reserveBtn = modalBody.querySelector('#reserve-btn');
+      if (reserveBtn) reserveBtn.addEventListener('click', () => showReserveForm(ad));
     } catch (err) {
       modalBody.innerHTML = '<p class="loading">Anúncio indisponível.</p>';
     }
   }
 
-  function contactHref(contact) {
-    const c = String(contact);
-    if (c.includes('@') && !c.includes(' ')) return 'mailto:' + c;
-    const phone = c.replace(/[^\d]/g, '');
-    if (phone.length >= 8) return 'https://wa.me/' + phone;
-    return '#';
+  // ---- Reserva ----
+  function showReserveForm(ad) {
+    const area = modalBody.querySelector('#reserve-area');
+    const btn = modalBody.querySelector('#reserve-btn');
+    if (!area) return;
+    btn.classList.add('hidden');
+    area.classList.remove('hidden');
+    area.innerHTML = `
+      <form id="reserve-form" class="reserve-form">
+        <p class="reserve-info">Preencha para reservar por 8 horas. Enviaremos o Pix por e-mail.</p>
+        <label>Nome<input name="name" required autocomplete="name" /></label>
+        <label>E-mail<input name="email" type="email" required autocomplete="email" /></label>
+        <label>CPF <span class="opt">(opcional)</span><input name="cpf" inputmode="numeric" placeholder="000.000.000-00" /></label>
+        <div class="reserve-actions">
+          <button type="button" class="btn-ghost" id="reserve-cancel">Cancelar</button>
+          <button type="submit" class="btn-reserve">Confirmar reserva</button>
+        </div>
+        <p id="reserve-error" class="reserve-error hidden"></p>
+      </form>`;
+
+    area.querySelector('#reserve-cancel').addEventListener('click', () => {
+      area.classList.add('hidden');
+      btn.classList.remove('hidden');
+    });
+
+    area.querySelector('#reserve-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const f = e.target;
+      const err = area.querySelector('#reserve-error');
+      err.classList.add('hidden');
+      const submitBtn = f.querySelector('button[type="submit"]');
+      submitBtn.disabled = true;
+      submitBtn.textContent = 'Reservando…';
+      try {
+        const data = { name: f.name.value.trim(), email: f.email.value.trim(), cpf: f.cpf.value.trim() || undefined };
+        const r = await API.reserve(ad.id, data);
+        showPix(area, r);
+      } catch (ex) {
+        err.textContent = ex.message || 'Não foi possível reservar.';
+        err.classList.remove('hidden');
+        submitBtn.disabled = false;
+        submitBtn.textContent = 'Confirmar reserva';
+      }
+    });
+  }
+
+  function showPix(area, r) {
+    const emailed = r.emailed ? 'Também enviamos o Pix para o seu e-mail. ' : '';
+    area.innerHTML = `
+      <div class="pix-result">
+        <p class="pix-ok">✅ Reserva confirmada${r.priceFormatted ? ` — ${esc(r.priceFormatted)}` : ''}</p>
+        <p class="reserve-info">${emailed}Pague com o Pix abaixo. Válido até ${esc(fmtDateTime(r.expiresAt))}.</p>
+        ${r.pixQr ? `<img class="pix-qr" src="${esc(r.pixQr)}" alt="QR Code Pix" />` : ''}
+        <label class="pix-label">Pix copia e cola</label>
+        <textarea class="pix-code" readonly rows="3">${esc(r.pixCode)}</textarea>
+        <button type="button" class="btn-reserve" id="pix-copy">Copiar código Pix</button>
+      </div>`;
+    const copyBtn = area.querySelector('#pix-copy');
+    copyBtn.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(r.pixCode);
+        copyBtn.textContent = 'Copiado!';
+        setTimeout(() => (copyBtn.textContent = 'Copiar código Pix'), 1800);
+      } catch {
+        const ta = area.querySelector('.pix-code');
+        ta.select();
+        document.execCommand('copy');
+        copyBtn.textContent = 'Copiado!';
+      }
+    });
   }
 
   function closeModal() {

@@ -44,6 +44,7 @@ window.API = (function () {
     },
     getAd: (id) => req('GET', '/api/ads/' + id),
     categories: () => req('GET', '/api/categories'),
+    reserve: (id, data) => req('POST', `/api/ads/${id}/reserve`, { body: data }),
     // Admin
     login: (password) => req('POST', '/api/admin/login', { body: { password } }),
     logout: () => req('POST', '/api/admin/logout', { auth: true }),
@@ -52,6 +53,7 @@ window.API = (function () {
       const q = new URLSearchParams(Object.entries(params).filter(([, v]) => v != null && v !== ''));
       return req('GET', '/api/admin/ads?' + q.toString(), { auth: true });
     },
+    getAdAdmin: (id) => req('GET', '/api/admin/ads/' + id, { auth: true }),
     createAd: (formData) => req('POST', '/api/admin/ads', { body: formData, auth: true, isForm: true }),
     updateAd: (id, patch) => req('PUT', '/api/admin/ads/' + id, { body: patch, auth: true }),
     addImages: (id, formData) => req('POST', `/api/admin/ads/${id}/images`, { body: formData, auth: true, isForm: true }),
@@ -60,5 +62,9 @@ window.API = (function () {
     reject: (id) => req('POST', `/api/admin/ads/${id}/reject`, { auth: true }),
     archive: (id) => req('POST', `/api/admin/ads/${id}/archive`, { auth: true }),
     remove: (id) => req('DELETE', '/api/admin/ads/' + id, { auth: true }),
+    sell: (id) => req('POST', `/api/admin/ads/${id}/sell`, { auth: true }),
+    unsell: (id) => req('POST', `/api/admin/ads/${id}/unsell`, { auth: true }),
+    reservations: (id) => req('GET', `/api/admin/ads/${id}/reservations`, { auth: true }),
+    releaseReservation: (id) => req('POST', `/api/admin/reservations/${id}/release`, { auth: true }),
   };
 })();
