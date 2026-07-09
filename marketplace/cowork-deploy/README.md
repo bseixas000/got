@@ -72,6 +72,18 @@ Siga os documentos nesta ordem:
    registrar o webhook do Telegram e o Vercel Cron.
 4. **[`04-checklist.md`](./04-checklist.md)** — testes de fumaça e verificação final.
 
+### Funcionalidades de negócio (já implementadas no código)
+Estas specs documentam recursos que **já estão no código**. Para um banco que **já existe**,
+rode as migrações em `migrations/` no SQL Editor do Supabase:
+
+- **[`06-data-e-codigo-spec.md`](./06-data-e-codigo-spec.md)** — código `NNB-000001` + data de
+  publicação. Migração: `migrations/06-codigo-e-venda.sql`.
+- **[`05-reserva-pix-spec.md`](./05-reserva-pix-spec.md)** — botão Reservar com Pix (8h) +
+  e-mail. Migração: `migrations/05-reservas.sql`. Novas variáveis: `PIX_*`, `RESERVE_HOURS`,
+  `SMTP_*` (ver `.env.vercel.example`). Deps novas: `qrcode`, `nodemailer` (já no package.json).
+- **[`07-painel-gestao-spec.md`](./07-painel-gestao-spec.md)** — painel em lista com filtros,
+  vendidos/não vendidos, dias em catálogo e nº de reservas. Sem migração própria (usa 05 e 06).
+
 Arquivos de apoio prontos para copiar:
 - [`schema.sql`](./schema.sql) — estrutura do banco (roda no SQL Editor do Supabase).
 - [`vercel.json`](./vercel.json) — rotas e cron do Vercel.

@@ -34,6 +34,9 @@ export async function pixQrDataUrl(pixCode) {
 const esc = (s = '') =>
   String(s).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
 
+// Remove quebras de linha/controle (defesa contra header injection no SMTP).
+const oneLine = (s = '') => String(s).replace(/[\r\n\t]+/g, ' ').trim().slice(0, 200);
+
 /**
  * Envia o e-mail de reserva com QR + copia-e-cola. Nao lanca: retorna false se falhar
  * ou se o SMTP nao estiver configurado (a reserva nao deve quebrar por causa do e-mail).
@@ -65,8 +68,8 @@ export async function sendReservationEmail({ to, ad, pixCode, expiresAt }) {
 
     await transporter.sendMail({
       from: config.smtp.from,
-      to,
-      subject: `Reserva ${ad.ref || ''} — ${ad.title || 'anúncio'}`,
+      to: oneLine(to),
+      subject: oneLine(`Reserva ${ad.ref || ''} — ${ad.title || 'anúncio'}`),
       html,
       attachments: [{ filename: 'pix-qrcode.png', content: qr, cid: 'pixqr' }],
     });
