@@ -23,3 +23,8 @@ export const listReservations = impl.listReservations;
 export const updateReservation = impl.updateReservation;
 export const activeReservation = impl.activeReservation;
 export const releaseExpiredReservations = impl.releaseExpiredReservations;
+
+// Rascunhos do Telegram
+export const getTgDraft = impl.getTgDraft;
+export const saveTgDraft = impl.saveTgDraft;
+export const deleteTgDraft = impl.deleteTgDraft;

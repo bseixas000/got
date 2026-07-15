@@ -6,7 +6,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { config } from './config.js';
 
-const EMPTY = { ads: [], reservations: [], meta: { version: 2, refSeq: 0 } };
+const EMPTY = { ads: [], reservations: [], tgDrafts: {}, meta: { version: 2, refSeq: 0 } };
 
 let state = null; // cache em memoria
 let writeChain = Promise.resolve(); // serializa as gravacoes
@@ -26,6 +26,7 @@ function load() {
       ...parsed,
       ads: Array.isArray(parsed.ads) ? parsed.ads : [],
       reservations: Array.isArray(parsed.reservations) ? parsed.reservations : [],
+      tgDrafts: parsed.tgDrafts && typeof parsed.tgDrafts === 'object' ? parsed.tgDrafts : {},
       meta: { ...EMPTY.meta, ...(parsed.meta || {}) },
     };
   } catch {
@@ -269,6 +270,32 @@ export function releaseExpiredReservations() {
   }
   if (n) persist();
   return n;
+}
+
+// ---- Rascunhos do Telegram (um por chat) ---------------------------------
+// O bot acumula fotos + texto ate o anuncio estar completo (foto, titulo,
+// preco, descricao); so entao vira um anuncio de verdade.
+
+export function getTgDraft(chatId) {
+  return db().tgDrafts[String(chatId)] || null;
+}
+
+export function saveTgDraft(chatId, draft) {
+  const key = String(chatId);
+  const current = db().tgDrafts[key] || { text: '', images: [] };
+  const next = {
+    text: draft.text !== undefined ? draft.text : current.text,
+    images: draft.images !== undefined ? draft.images : current.images,
+    updatedAt: nowIso(),
+  };
+  db().tgDrafts[key] = next;
+  persist();
+  return next;
+}
+
+export function deleteTgDraft(chatId) {
+  delete db().tgDrafts[String(chatId)];
+  persist();
 }
 
 // Exposto para os testes/seed.

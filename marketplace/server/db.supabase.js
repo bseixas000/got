@@ -5,6 +5,7 @@ import { supabase } from './lib/supabase.js';
 
 const TABLE = 'ads';
 const RES = 'reservations';
+const DRAFTS = 'telegram_drafts';
 
 // Converte a linha (snake_case do Postgres) para o formato usado pelas rotas (camelCase).
 const rowToAd = (r) =>
@@ -244,4 +245,38 @@ export async function releaseExpiredReservations() {
     .select('id');
   if (error) throw new Error(error.message);
   return (data || []).length;
+}
+
+// ---- Rascunhos do Telegram (um por chat) ---------------------------------
+
+export async function getTgDraft(chatId) {
+  const { data, error } = await supabase
+    .from(DRAFTS)
+    .select('*')
+    .eq('chat_id', String(chatId))
+    .maybeSingle();
+  if (error) throw new Error(error.message);
+  return data ? { text: data.text || '', images: Array.isArray(data.images) ? data.images : [], updatedAt: data.updated_at } : null;
+}
+
+export async function saveTgDraft(chatId, draft) {
+  const current = (await getTgDraft(chatId)) || { text: '', images: [] };
+  const next = {
+    chat_id: String(chatId),
+    text: draft.text !== undefined ? draft.text : current.text,
+    images: draft.images !== undefined ? draft.images : current.images,
+    updated_at: new Date().toISOString(),
+  };
+  const { data, error } = await supabase
+    .from(DRAFTS)
+    .upsert(next, { onConflict: 'chat_id' })
+    .select()
+    .single();
+  if (error) throw new Error(error.message);
+  return { text: data.text || '', images: Array.isArray(data.images) ? data.images : [], updatedAt: data.updated_at };
+}
+
+export async function deleteTgDraft(chatId) {
+  const { error } = await supabase.from(DRAFTS).delete().eq('chat_id', String(chatId));
+  if (error) throw new Error(error.message);
 }

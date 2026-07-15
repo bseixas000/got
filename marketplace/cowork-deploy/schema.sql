@@ -57,6 +57,18 @@ create index if not exists reservations_status_idx  on public.reservations (stat
 create unique index if not exists reservations_one_active
   on public.reservations (ad_id) where status = 'active';
 
+-- Rascunhos do bot do Telegram (um por chat): fotos + texto acumulam aqui ate o
+-- anuncio estar completo (foto, titulo, preco, descricao). Necessario porque em
+-- serverless nao ha memoria entre as chamadas do webhook.
+create table if not exists public.telegram_drafts (
+  chat_id    text primary key,
+  text       text not null default '',
+  images     jsonb not null default '[]'::jsonb,
+  updated_at timestamptz not null default now()
+);
+alter table public.telegram_drafts enable row level security;
+-- (sem policies para anon: apenas o service_role acessa os rascunhos)
+
 -- Atualiza updated_at automaticamente.
 create or replace function public.set_updated_at()
 returns trigger language plpgsql as $$

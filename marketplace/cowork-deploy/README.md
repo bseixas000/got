@@ -83,6 +83,9 @@ rode as migrações em `migrations/` no SQL Editor do Supabase:
   `SMTP_*` (ver `.env.vercel.example`). Deps novas: `qrcode`, `nodemailer` (já no package.json).
 - **[`07-painel-gestao-spec.md`](./07-painel-gestao-spec.md)** — painel em lista com filtros,
   vendidos/não vendidos, dias em catálogo e nº de reservas. Sem migração própria (usa 05 e 06).
+- **[`08-telegram-completo-spec.md`](./08-telegram-completo-spec.md)** — o bot do Telegram só
+  cria o anúncio quando estiver completo (foto + título + preço + descrição); até lá acumula
+  num rascunho por chat. Migração: `migrations/08-telegram-drafts.sql`.
 
 Arquivos de apoio prontos para copiar:
 - [`schema.sql`](./schema.sql) — estrutura do banco (roda no SQL Editor do Supabase).
