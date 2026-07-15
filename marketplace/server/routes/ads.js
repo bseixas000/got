@@ -90,6 +90,11 @@ router.post('/ads/:id/reserve', async (req, res, next) => {
 
     if (!config.pix.enabled) return res.status(503).json({ error: 'Pagamento por Pix nao configurado' });
 
+    // Libera reservas vencidas antes de checar/criar: o indice unico de "uma reserva
+    // ativa por anuncio" nao olha a expiracao, entao uma reserva vencida ainda
+    // marcada como ativa bloquearia uma reserva nova ate o cron rodar.
+    await store.releaseExpiredReservations().catch(() => {});
+
     // Ja reservado?
     if (await store.activeReservation(ad.id)) return res.status(409).json({ error: 'Este anuncio ja esta reservado' });
 
