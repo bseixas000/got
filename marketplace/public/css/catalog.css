@@ -197,7 +197,7 @@ img { display: block; max-width: 100%; }
 .btn-contact:hover { background: #047857; }
 
 /* Código + data + reservado */
-.card-meta { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 4px; }
+.card-meta { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 8px; margin-top: 4px; }
 .card-ref { font-size: 11px; color: var(--muted); white-space: nowrap; }
 .card-reserved {
   position: absolute;
@@ -274,4 +274,6 @@ img { display: block; max-width: 100%; }
   .modal-body { grid-template-columns: 1fr; }
   .brand-name { display: none; }
   .grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+  .card-ref { font-size: 10px; }
+  .card-meta { justify-content: flex-start; }
 }
