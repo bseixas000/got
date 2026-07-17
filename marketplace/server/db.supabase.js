@@ -74,6 +74,9 @@ export async function listAds({ status, search, category, source, sort = 'recent
     case 'oldest':
       q = q.order('created_at', { ascending: true });
       break;
+    case 'views':
+      q = q.order('views', { ascending: false });
+      break;
     default:
       q = q.order('created_at', { ascending: false });
   }
