@@ -99,10 +99,28 @@
     } catch {}
   }
 
+  const analyticsSection = el('analytics-section');
+  const filtersBar = document.querySelector('.filters-bar');
+
+  function showListView() {
+    analyticsSection.classList.add('hidden');
+    list.classList.remove('hidden');
+    filtersBar.classList.remove('hidden');
+  }
+  function showAnalyticsView() {
+    list.classList.add('hidden');
+    adminEmpty.classList.add('hidden');
+    filtersBar.classList.add('hidden');
+    analyticsSection.classList.remove('hidden');
+    loadAnalytics();
+  }
+
   document.querySelectorAll('.tab').forEach((tab) => {
     tab.addEventListener('click', () => {
       document.querySelectorAll('.tab').forEach((t) => t.classList.remove('active'));
       tab.classList.add('active');
+      if (tab.id === 'tab-analytics') return showAnalyticsView();
+      showListView();
       state.status = tab.dataset.status;
       loadList();
     });
@@ -160,6 +178,7 @@
         <div class="row-price">${esc(ad.priceFormatted)}</div>
         <div class="row-badges">${badges}</div>
         <div class="row-metrics">
+          <span title="Visualizações">👁 ${ad.views ?? 0}</span>
           <span title="Dias em catálogo">📅 ${ad.daysInCatalog ?? 0}d</span>
           <span title="Reservas">🔖 ${ad.reserveCount ?? 0}</span>
         </div>
@@ -412,6 +431,140 @@
       toast('Falha ao enviar imagens.', 'err');
     }
   });
+
+  // ---- Analytics ----
+  const CHART_HUE = '#2563eb'; // série única, validado p/ contraste no fundo claro
+
+  async function loadAnalytics() {
+    const days = Number(el('analytics-days').value) || 30;
+    const tiles = el('analytics-tiles');
+    tiles.innerHTML = '<p class="loading">Carregando…</p>';
+    try {
+      const a = await API.analytics(days);
+      renderTiles(a);
+      renderChart(a);
+      renderTopAds(a);
+    } catch (ex) {
+      if (ex.status === 401) return showLogin();
+      tiles.innerHTML = '<p class="loading">Erro ao carregar analytics.</p>';
+    }
+  }
+  el('analytics-days').addEventListener('change', loadAnalytics);
+
+  function tile(label, value, sub = '') {
+    return `<div class="tile"><div class="tile-value">${value}</div><div class="tile-label">${label}</div>${sub ? `<div class="tile-sub">${sub}</div>` : ''}</div>`;
+  }
+
+  function renderTiles(a) {
+    const t = a.totals;
+    const parts = [
+      tile('Visitas hoje', t.today.pageviews, `${t.today.visitors} visitantes · ${t.today.sessions} sessões`),
+    ];
+    // Evita tile duplicado quando o proprio periodo ja e de 7 dias.
+    if (a.days > 7) {
+      parts.push(tile('Visitas · 7 dias', t.last7.pageviews, `${t.last7.visitors} visitantes · ${t.last7.sessions} sessões`));
+    }
+    parts.push(
+      tile(`Visitas · ${a.days} dias`, t.range.pageviews, `${t.range.visitors} visitantes · ${t.range.sessions} sessões`),
+      tile('Visualizações de anúncios', a.adViewsTotal, 'total acumulado')
+    );
+    el('analytics-tiles').innerHTML = parts.join('');
+  }
+
+  // Grafico de colunas (serie unica): topo arredondado ancorado na base,
+  // grade discreta, rotulos esparsos e tooltip por dia (área de hover cheia).
+  function renderChart(a) {
+    const wrap = el('analytics-chart');
+    const data = a.byDay;
+    const W = Math.max(wrap.clientWidth || 640, 320);
+    const H = 200;
+    const pad = { top: 12, right: 8, bottom: 24, left: 34 };
+    const iw = W - pad.left - pad.right;
+    const ih = H - pad.top - pad.bottom;
+    const max = Math.max(1, ...data.map((d) => d.pageviews));
+    const step = iw / data.length;
+    const barW = Math.max(3, Math.min(28, step - 2)); // 2px de respiro entre colunas
+
+    // Ticks do eixo Y: 0, metade e maximo (inteiros).
+    const yTicks = [0, Math.ceil(max / 2), max];
+    const y = (v) => pad.top + ih - (v / max) * ih;
+
+    // Coluna com topo arredondado (r=3) ancorada na linha de base.
+    const bar = (x, v) => {
+      const h = Math.max(0, (v / max) * ih);
+      const yTop = pad.top + ih - h;
+      const r = Math.min(3, barW / 2, h);
+      if (h <= 0) return '';
+      return `M${x},${pad.top + ih} V${yTop + r} Q${x},${yTop} ${x + r},${yTop} H${x + barW - r} Q${x + barW},${yTop} ${x + barW},${yTop + r} V${pad.top + ih} Z`;
+    };
+
+    // Rotulos do eixo X esparsos (~6 no maximo).
+    const every = Math.max(1, Math.ceil(data.length / 6));
+    const fmtDay = (iso) => iso.slice(8, 10) + '/' + iso.slice(5, 7);
+
+    let svg = `<svg viewBox="0 0 ${W} ${H}" width="100%" height="${H}" role="img" aria-label="Visitas por dia">`;
+    for (const tval of yTicks) {
+      svg += `<line x1="${pad.left}" y1="${y(tval)}" x2="${W - pad.right}" y2="${y(tval)}" stroke="#e2e8f0" stroke-width="1"/>`;
+      svg += `<text x="${pad.left - 6}" y="${y(tval) + 4}" text-anchor="end" font-size="10" fill="#64748b">${tval}</text>`;
+    }
+    data.forEach((d, i) => {
+      const x = pad.left + i * step + (step - barW) / 2;
+      const path = bar(x, d.pageviews);
+      if (path) svg += `<path d="${path}" fill="${CHART_HUE}"/>`;
+      if (i % every === 0) {
+        svg += `<text x="${pad.left + i * step + step / 2}" y="${H - 8}" text-anchor="middle" font-size="10" fill="#64748b">${fmtDay(d.day)}</text>`;
+      }
+      // Área de hover do dia inteiro (alvo maior que a coluna).
+      svg += `<rect class="hit" data-i="${i}" x="${pad.left + i * step}" y="${pad.top}" width="${step}" height="${ih}" fill="transparent"/>`;
+    });
+    svg += '</svg>';
+    wrap.innerHTML = svg;
+
+    // Tooltip
+    const tip = el('chart-tooltip');
+    wrap.querySelectorAll('.hit').forEach((r) => {
+      r.addEventListener('mouseenter', () => {
+        const d = data[Number(r.dataset.i)];
+        tip.innerHTML = `<b>${fmtDay(d.day)}</b><br>${d.pageviews} visitas<br>${d.visitors} visitantes · ${d.sessions} sessões`;
+        tip.classList.remove('hidden');
+      });
+      r.addEventListener('mousemove', (ev) => {
+        const box = wrap.getBoundingClientRect();
+        tip.style.left = Math.min(ev.clientX - box.left + 12, box.width - 150) + 'px';
+        tip.style.top = ev.clientY - box.top - 10 + 'px';
+      });
+      r.addEventListener('mouseleave', () => tip.classList.add('hidden'));
+    });
+  }
+
+  function renderTopAds(a) {
+    const wrap = el('analytics-top');
+    if (!a.topAds.length) {
+      wrap.innerHTML = '<p class="res-empty">Nenhuma visualização registrada ainda.</p>';
+      return;
+    }
+    wrap.innerHTML = `
+      <table class="top-table">
+        <thead><tr><th>#</th><th>Código</th><th>Anúncio</th><th class="num">👁 Views</th><th>Status</th></tr></thead>
+        <tbody>
+          ${a.topAds
+            .map(
+              (ad, i) => `
+            <tr data-id="${esc(ad.id)}">
+              <td>${i + 1}</td>
+              <td class="row-ref">${esc(ad.ref || '')}</td>
+              <td class="top-title">${esc(ad.title)}</td>
+              <td class="num"><b>${ad.views}</b></td>
+              <td>${ad.soldAt ? '<span class="status-badge status-sold">Vendido</span>' : `<span class="status-badge status-${esc(ad.status)}">${esc(STATUS_LABEL[ad.status] || ad.status)}</span>`}</td>
+            </tr>`
+            )
+            .join('')}
+        </tbody>
+      </table>`;
+    wrap.querySelectorAll('tr[data-id]').forEach((tr) => {
+      tr.addEventListener('click', () => openDetail(tr.dataset.id));
+    });
+  }
 
   // ---- Novo anúncio ----
   const newModal = el('new-modal');

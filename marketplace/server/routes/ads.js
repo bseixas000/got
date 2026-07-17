@@ -22,6 +22,7 @@ export function publicView(ad) {
     category: ad.category,
     contact: ad.contact,
     images: (ad.images || []).map(absoluteUrl),
+    views: ad.views || 0,
     createdAt: ad.createdAt,
     publishedAt: ad.publishedAt,
   };
@@ -58,15 +59,46 @@ router.get('/ads', async (req, res, next) => {
   }
 });
 
-// GET /api/ads/:id -> um anuncio publicado
+// GET /api/ads/:id -> um anuncio publicado (conta uma visualizacao)
 router.get('/ads/:id', async (req, res, next) => {
   try {
     const ad = await store.getAd(req.params.id);
     if (!ad || ad.status !== 'published' || ad.soldAt) return res.status(404).json({ error: 'Anuncio nao encontrado' });
+    // Incrementa a visualizacao ANTES de responder (em serverless a funcao e
+    // congelada apos a resposta). Falha no contador nao derruba o detalhe.
+    // Nao mutamos `ad` aqui: no modo JSON o getAd devolve a referencia viva do
+    // store, e o increment ja a atualizou — mutar de novo dobraria a contagem.
+    let views = (ad.views || 0) + 1;
+    try {
+      await store.incrementAdViews(ad.id);
+    } catch (e) {
+      views = ad.views || 0;
+      console.error('[views]', e.message);
+    }
     const active = await store.activeReservation(ad.id);
-    res.json({ ...publicView(ad), reserved: Boolean(active), reservedUntil: active ? active.expiresAt : null });
+    res.json({ ...publicView(ad), views, reserved: Boolean(active), reservedUntil: active ? active.expiresAt : null });
   } catch (err) {
     next(err);
+  }
+});
+
+// POST /api/track -> eventos de navegacao do catalogo (pageviews/sessoes).
+// Aceita { vid, sid, events: [{ t: 'pv', path }] } e responde rapido.
+router.post('/track', async (req, res) => {
+  try {
+    const b = req.body || {};
+    const vid = String(b.vid || '').slice(0, 40);
+    const sid = String(b.sid || '').slice(0, 40);
+    const events = Array.isArray(b.events) ? b.events.slice(0, 10) : [];
+    for (const e of events) {
+      if (e && e.t === 'pv') {
+        await store.trackEvent({ type: 'pv', path: String(e.path || '/'), vid, sid });
+      }
+    }
+    res.status(204).end();
+  } catch (err) {
+    console.error('[track]', err.message);
+    res.status(204).end(); // analytics nunca quebra o cliente
   }
 });
 
@@ -160,5 +192,5 @@ router.get('/categories', async (_req, res, next) => {
 
 // GET /api/config -> informacoes publicas para o frontend
 router.get('/config', (_req, res) => {
-  res.json({ currency: config.currency, locale: config.locale, pix: config.pix.enabled });
+  res.json({ currency: config.currency, locale: config.locale, pix: config.pix.enabled, ga: config.analytics.gaId || null });
 });

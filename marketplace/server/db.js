@@ -6,7 +6,10 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { config } from './config.js';
 
-const EMPTY = { ads: [], reservations: [], tgDrafts: {}, meta: { version: 2, refSeq: 0 } };
+const EMPTY = { ads: [], reservations: [], tgDrafts: {}, events: [], meta: { version: 2, refSeq: 0 } };
+
+// Limite de eventos brutos guardados no arquivo JSON (modo local).
+const MAX_EVENTS = 50000;
 
 let state = null; // cache em memoria
 let writeChain = Promise.resolve(); // serializa as gravacoes
@@ -27,6 +30,7 @@ function load() {
       ads: Array.isArray(parsed.ads) ? parsed.ads : [],
       reservations: Array.isArray(parsed.reservations) ? parsed.reservations : [],
       tgDrafts: parsed.tgDrafts && typeof parsed.tgDrafts === 'object' ? parsed.tgDrafts : {},
+      events: Array.isArray(parsed.events) ? parsed.events : [],
       meta: { ...EMPTY.meta, ...(parsed.meta || {}) },
     };
   } catch {
@@ -138,6 +142,7 @@ export function createAd(data = {}) {
     source: data.source || 'manual', // manual | telegram | email | whatsapp
     sourceMeta: data.sourceMeta || null,
     soldAt: data.soldAt || null,
+    views: 0,
     createdAt: ts,
     updatedAt: ts,
     publishedAt: data.status === 'published' ? ts : null,
@@ -270,6 +275,109 @@ export function releaseExpiredReservations() {
   }
   if (n) persist();
   return n;
+}
+
+// ---- Analytics ------------------------------------------------------------
+
+const today = () => new Date().toISOString().slice(0, 10);
+
+// Incrementa o contador de visualizacoes de um anuncio.
+export function incrementAdViews(id) {
+  const ad = getAd(id);
+  if (!ad) return null;
+  ad.views = (ad.views || 0) + 1;
+  persist();
+  return ad.views;
+}
+
+// Registra um evento de navegacao (pageview) vindo do catalogo.
+export function trackEvent({ type = 'pv', path = '', vid = '', sid = '' } = {}) {
+  const events = db().events;
+  events.push({
+    type: String(type).slice(0, 10),
+    path: String(path).slice(0, 200),
+    vid: String(vid).slice(0, 40),
+    sid: String(sid).slice(0, 40),
+    day: today(),
+    ts: Date.now(),
+  });
+  if (events.length > MAX_EVENTS) events.splice(0, events.length - MAX_EVENTS);
+  persist();
+}
+
+// Agrega os eventos dos ultimos N dias: serie diaria + totais + top anuncios.
+export function analyticsSummary(days = 30) {
+  const cutoffDate = new Date();
+  cutoffDate.setDate(cutoffDate.getDate() - (days - 1));
+  const cutoff = cutoffDate.toISOString().slice(0, 10);
+
+  const events = db().events.filter((e) => e.day >= cutoff);
+
+  const byDayMap = new Map();
+  const totVids = new Set();
+  const totSids = new Set();
+  for (const e of events) {
+    let d = byDayMap.get(e.day);
+    if (!d) byDayMap.set(e.day, (d = { day: e.day, pageviews: 0, vids: new Set(), sids: new Set() }));
+    d.pageviews++;
+    if (e.vid) {
+      d.vids.add(e.vid);
+      totVids.add(e.vid);
+    }
+    if (e.sid) {
+      d.sids.add(e.sid);
+      totSids.add(e.sid);
+    }
+  }
+
+  // Serie continua (dias sem evento aparecem com zero).
+  const byDay = [];
+  for (let i = 0; i < days; i++) {
+    const dt = new Date(cutoffDate);
+    dt.setDate(cutoffDate.getDate() + i);
+    const key = dt.toISOString().slice(0, 10);
+    const d = byDayMap.get(key);
+    byDay.push({
+      day: key,
+      pageviews: d ? d.pageviews : 0,
+      visitors: d ? d.vids.size : 0,
+      sessions: d ? d.sids.size : 0,
+    });
+  }
+
+  const sumRange = (n) => {
+    const slice = byDay.slice(-n);
+    const daysSet = new Set(slice.map((x) => x.day));
+    const ev = events.filter((e) => daysSet.has(e.day));
+    return {
+      pageviews: slice.reduce((s, x) => s + x.pageviews, 0),
+      visitors: new Set(ev.map((e) => e.vid).filter(Boolean)).size,
+      sessions: new Set(ev.map((e) => e.sid).filter(Boolean)).size,
+    };
+  };
+
+  const ads = db().ads;
+  const topAds = ads
+    .filter((a) => (a.views || 0) > 0)
+    .sort((a, b) => (b.views || 0) - (a.views || 0))
+    .slice(0, 10)
+    .map((a) => ({ id: a.id, ref: a.ref, title: a.title, views: a.views || 0, status: a.status, soldAt: a.soldAt }));
+
+  return {
+    days,
+    byDay,
+    totals: {
+      today: sumRange(1),
+      last7: sumRange(Math.min(7, days)),
+      range: {
+        pageviews: byDay.reduce((s, x) => s + x.pageviews, 0),
+        visitors: totVids.size,
+        sessions: totSids.size,
+      },
+    },
+    adViewsTotal: ads.reduce((s, a) => s + (a.views || 0), 0),
+    topAds,
+  };
 }
 
 // ---- Rascunhos do Telegram (um por chat) ---------------------------------

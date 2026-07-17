@@ -26,10 +26,17 @@ create table if not exists public.ads (
   source       text not null default 'manual',      -- manual | telegram | email | whatsapp
   source_meta  jsonb,
   sold_at      timestamptz,                          -- null = nao vendido
+  views        integer not null default 0,           -- visualizacoes do detalhe
   created_at   timestamptz not null default now(),
   updated_at   timestamptz not null default now(),
   published_at timestamptz
 );
+
+-- Incremento atomico do contador de visualizacoes.
+create or replace function public.increment_ad_views(p_ad_id uuid)
+returns void language sql security definer as $$
+  update public.ads set views = views + 1 where id = p_ad_id;
+$$;
 
 create index if not exists ads_status_idx     on public.ads (status);
 create index if not exists ads_created_at_idx  on public.ads (created_at desc);
@@ -56,6 +63,20 @@ create index if not exists reservations_status_idx  on public.reservations (stat
 -- garante no maximo UMA reserva ativa por anuncio
 create unique index if not exists reservations_one_active
   on public.reservations (ad_id) where status = 'active';
+
+-- Eventos de navegacao do catalogo (pageviews) para o dashboard do painel.
+create table if not exists public.analytics_events (
+  id         bigint generated always as identity primary key,
+  day        date not null default current_date,
+  type       text not null default 'pv',
+  path       text,
+  vid        text,
+  sid        text,
+  created_at timestamptz not null default now()
+);
+create index if not exists analytics_events_day_idx on public.analytics_events (day);
+alter table public.analytics_events enable row level security;
+-- (sem policies para anon: apenas o service_role acessa os eventos)
 
 -- Rascunhos do bot do Telegram (um por chat): fotos + texto acumulam aqui ate o
 -- anuncio estar completo (foto, titulo, preco, descricao). Necessario porque em

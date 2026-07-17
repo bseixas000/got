@@ -323,6 +323,62 @@ button, input, textarea, select { font-family: inherit; font-size: 14px; }
 .btn-sold { background: #1d4ed8; border-color: #1d4ed8; color: #fff; }
 .btn-sold:hover { background: #1e3a8a; }
 
+/* Analytics */
+.tab-analytics { margin-left: auto; }
+.analytics { display: flex; flex-direction: column; gap: 16px; }
+.analytics-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.analytics-toolbar h2 { font-size: 18px; margin: 0; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
+.tile {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 16px;
+  box-shadow: var(--shadow);
+}
+.tile-value { font-size: 30px; font-weight: 800; line-height: 1.1; }
+.tile-label { color: var(--muted); font-size: 13px; margin-top: 4px; font-weight: 600; }
+.tile-sub { color: var(--muted); font-size: 12px; margin-top: 2px; }
+.chart-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 16px;
+  box-shadow: var(--shadow);
+  position: relative;
+}
+.chart-card h3 { margin: 0 0 10px; font-size: 14px; }
+.chart { width: 100%; overflow-x: auto; }
+.chart-tooltip {
+  position: absolute;
+  background: #0f172a;
+  color: #fff;
+  font-size: 12px;
+  line-height: 1.5;
+  padding: 8px 10px;
+  border-radius: 8px;
+  pointer-events: none;
+  z-index: 5;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.25);
+  max-width: 160px;
+}
+.top-ads { overflow-x: auto; }
+.top-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.top-table th {
+  text-align: left;
+  color: var(--muted);
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--border);
+}
+.top-table td { padding: 8px; border-bottom: 1px solid var(--border); }
+.top-table tbody tr { cursor: pointer; }
+.top-table tbody tr:hover { background: #f8fafc; }
+.top-table .num { text-align: right; }
+.top-title { max-width: 320px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
 @media (max-width: 640px) {
   .row { grid-template-columns: 44px minmax(0, 1fr) auto; }
   .row-badges, .row-metrics, .row-date { grid-column: 2 / -1; justify-content: flex-start; }

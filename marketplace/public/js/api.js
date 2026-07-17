@@ -45,6 +45,25 @@ window.API = (function () {
     getAd: (id) => req('GET', '/api/ads/' + id),
     categories: () => req('GET', '/api/categories'),
     reserve: (id, data) => req('POST', `/api/ads/${id}/reserve`, { body: data }),
+    config: () => req('GET', '/api/config'),
+    // Envia eventos de analytics sem bloquear a navegacao (sendBeacon quando possivel).
+    track: (payload) => {
+      try {
+        const body = JSON.stringify(payload);
+        if (navigator.sendBeacon) {
+          navigator.sendBeacon('/api/track', new Blob([body], { type: 'application/json' }));
+          return Promise.resolve();
+        }
+        return fetch('/api/track', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body,
+          keepalive: true,
+        }).catch(() => {});
+      } catch {
+        return Promise.resolve();
+      }
+    },
     // Admin
     login: (password) => req('POST', '/api/admin/login', { body: { password } }),
     logout: () => req('POST', '/api/admin/logout', { auth: true }),
@@ -64,6 +83,7 @@ window.API = (function () {
     remove: (id) => req('DELETE', '/api/admin/ads/' + id, { auth: true }),
     sell: (id) => req('POST', `/api/admin/ads/${id}/sell`, { auth: true }),
     unsell: (id) => req('POST', `/api/admin/ads/${id}/unsell`, { auth: true }),
+    analytics: (days = 30) => req('GET', '/api/admin/analytics?days=' + days, { auth: true }),
     reservations: (id) => req('GET', `/api/admin/ads/${id}/reservations`, { auth: true }),
     releaseReservation: (id) => req('POST', `/api/admin/reservations/${id}/release`, { auth: true }),
   };
