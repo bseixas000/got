@@ -115,6 +115,9 @@ export function listAds({ status, search, category, source, sort = 'recent', sol
     case 'oldest':
       ads.sort((a, b) => a.createdAt.localeCompare(b.createdAt));
       break;
+    case 'views':
+      ads.sort((a, b) => (b.views ?? 0) - (a.views ?? 0));
+      break;
     default: // recent
       ads.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   }
