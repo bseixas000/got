@@ -68,6 +68,28 @@ router.get('/stats', async (_req, res, next) => {
   }
 });
 
+// ---- Analytics: visitas, sessoes, visitantes e top anuncios --------------
+router.get('/analytics', async (req, res, next) => {
+  try {
+    const days = Math.min(90, Math.max(1, Number(req.query.days) || 30));
+    res.json(await store.analyticsSummary(days));
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Serie diaria de visualizacoes de um anuncio (para o grafico do detalhe).
+router.get('/ads/:id/views-series', async (req, res, next) => {
+  try {
+    const days = Math.min(90, Math.max(1, Number(req.query.days) || 30));
+    const ad = await store.getAd(req.params.id);
+    if (!ad) return res.status(404).json({ error: 'Nao encontrado' });
+    res.json({ byDay: await store.adViewsSeries(ad.id, days), totalViews: ad.views || 0 });
+  } catch (err) {
+    next(err);
+  }
+});
+
 router.get('/ads', async (req, res, next) => {
   try {
     const { status, search, source, sort, category, sold, from, to } = req.query;

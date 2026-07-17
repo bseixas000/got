@@ -86,6 +86,10 @@ rode as migrações em `migrations/` no SQL Editor do Supabase:
 - **[`08-telegram-completo-spec.md`](./08-telegram-completo-spec.md)** — o bot do Telegram só
   cria o anúncio quando estiver completo (foto + título + preço + descrição); até lá acumula
   num rascunho por chat. Migração: `migrations/08-telegram-drafts.sql`.
+- **[`09-analytics-spec.md`](./09-analytics-spec.md)** — contador de visualizações por anúncio
+  e aba 📊 Analytics no painel (visitas, sessões, visitantes, gráfico diário, top anúncios),
+  com Google Analytics 4 opcional via `GA_MEASUREMENT_ID`. Migração:
+  `migrations/09-analytics.sql`.
 
 Arquivos de apoio prontos para copiar:
 - [`schema.sql`](./schema.sql) — estrutura do banco (roda no SQL Editor do Supabase).

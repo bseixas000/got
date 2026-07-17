@@ -101,6 +101,13 @@ export const config = {
     },
   },
 
+  // Analytics: os dados primarios (visitas/sessoes/visualizacoes) sao coletados
+  // pelo proprio app. Opcionalmente, um ID do Google Analytics 4 (G-XXXX) faz o
+  // catalogo injetar o gtag — os relatorios do GA ficam no painel do Google.
+  analytics: {
+    gaId: process.env.GA_MEASUREMENT_ID || '',
+  },
+
   // Pix estatico (BR Code) para o botao Reservar. Parametrizado por ambiente.
   pix: {
     key: process.env.PIX_KEY || '',

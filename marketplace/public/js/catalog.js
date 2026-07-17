@@ -11,6 +11,46 @@
 
   const state = { search: '', category: '', sort: 'recent' };
 
+  // ---- Analytics primario: ids de visitante (persistente) e sessao ----
+  function randomId() {
+    return Math.random().toString(36).slice(2) + Date.now().toString(36);
+  }
+  function getId(storage, key) {
+    try {
+      let v = storage.getItem(key);
+      if (!v) {
+        v = randomId();
+        storage.setItem(key, v);
+      }
+      return v;
+    } catch {
+      return 'anon';
+    }
+  }
+  const vid = getId(localStorage, 'mkt_vid'); // visitante (persiste entre visitas)
+  const sid = getId(sessionStorage, 'mkt_sid'); // sessao (zera ao fechar a aba)
+  // Operador logado neste navegador nao conta como visita.
+  if (!API.getToken()) {
+    API.track({ vid, sid, events: [{ t: 'pv', path: location.pathname || '/' }] });
+  }
+
+  // Google Analytics 4 (opcional): injeta o gtag se GA_MEASUREMENT_ID estiver configurado.
+  API.config()
+    .then((cfg) => {
+      if (!cfg.ga) return;
+      const s = document.createElement('script');
+      s.async = true;
+      s.src = 'https://www.googletagmanager.com/gtag/js?id=' + encodeURIComponent(cfg.ga);
+      document.head.appendChild(s);
+      window.dataLayer = window.dataLayer || [];
+      window.gtag = function () {
+        window.dataLayer.push(arguments);
+      };
+      window.gtag('js', new Date());
+      window.gtag('config', cfg.ga);
+    })
+    .catch(() => {});
+
   const esc = (s = '') =>
     String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
@@ -41,7 +81,7 @@
           <p class="card-desc">${esc((ad.description || '').slice(0, 90))}${(ad.description || '').length > 90 ? '…' : ''}</p>
           <div class="card-meta">
             ${cat}
-            <span class="card-ref">${esc(ad.ref || '')} · ${esc(fmtDate(ad.publishedAt || ad.createdAt))}</span>
+            <span class="card-ref">${esc(ad.ref || '')} · ${esc(fmtDate(ad.publishedAt || ad.createdAt))} · 👁 ${ad.views || 0}</span>
           </div>
         </div>
       </article>`;
@@ -104,7 +144,7 @@
       modalBody.innerHTML = `
         ${gallery}
         <div class="detail">
-          <div class="detail-meta">${esc(ad.ref || '')} · Publicado em ${esc(fmtDate(ad.publishedAt || ad.createdAt))}</div>
+          <div class="detail-meta">${esc(ad.ref || '')} · Publicado em ${esc(fmtDate(ad.publishedAt || ad.createdAt))} · 👁 ${ad.views || 0} visualizações</div>
           <div class="detail-price">${esc(ad.priceFormatted)}</div>
           <h2 class="detail-title">${esc(ad.title)}</h2>
           ${ad.category ? `<span class="card-cat">${esc(ad.category)}</span>` : ''}

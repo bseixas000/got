@@ -24,6 +24,7 @@ const rowToAd = (r) =>
     source: r.source,
     sourceMeta: r.source_meta || null,
     soldAt: r.sold_at || null,
+    views: Number(r.views) || 0,
     createdAt: r.created_at,
     updatedAt: r.updated_at,
     publishedAt: r.published_at,
@@ -245,6 +246,153 @@ export async function releaseExpiredReservations() {
     .select('id');
   if (error) throw new Error(error.message);
   return (data || []).length;
+}
+
+// ---- Analytics ------------------------------------------------------------
+
+const EVENTS = 'analytics_events';
+
+// Incrementa o contador de visualizacoes de forma atomica (funcao SQL da
+// migracao 09). Se a funcao nao existir, cai num read-modify-write simples.
+export async function incrementAdViews(id) {
+  const { error } = await supabase.rpc('increment_ad_views', { p_ad_id: id });
+  if (!error) return true;
+  const ad = await getAd(id);
+  if (!ad) return null;
+  await supabase.from(TABLE).update({ views: (ad.views || 0) + 1 }).eq('id', id);
+  return true;
+}
+
+export async function trackEvent({ type = 'pv', path = '', vid = '', sid = '', adId = null } = {}) {
+  const { error } = await supabase.from(EVENTS).insert({
+    type: String(type).slice(0, 10),
+    path: String(path).slice(0, 200),
+    vid: String(vid).slice(0, 40),
+    sid: String(sid).slice(0, 40),
+    ad_id: adId || null,
+  });
+  if (error) throw new Error(error.message);
+}
+
+// Serie diaria de visualizacoes de UM anuncio (eventos type='ad').
+export async function adViewsSeries(adId, days = 30) {
+  const cutoffDate = new Date();
+  cutoffDate.setDate(cutoffDate.getDate() - (days - 1));
+  const cutoff = cutoffDate.toISOString().slice(0, 10);
+
+  const { data, error } = await supabase
+    .from(EVENTS)
+    .select('day')
+    .eq('type', 'ad')
+    .eq('ad_id', adId)
+    .gte('day', cutoff)
+    .limit(100000);
+  if (error) throw new Error(error.message);
+
+  const counts = new Map();
+  for (const e of data || []) {
+    const day = String(e.day);
+    counts.set(day, (counts.get(day) || 0) + 1);
+  }
+  const byDay = [];
+  for (let i = 0; i < days; i++) {
+    const dt = new Date(cutoffDate);
+    dt.setDate(cutoffDate.getDate() + i);
+    const key = dt.toISOString().slice(0, 10);
+    byDay.push({ day: key, views: counts.get(key) || 0 });
+  }
+  return byDay;
+}
+
+export async function analyticsSummary(days = 30) {
+  const cutoffDate = new Date();
+  cutoffDate.setDate(cutoffDate.getDate() - (days - 1));
+  const cutoff = cutoffDate.toISOString().slice(0, 10);
+
+  // Somente pageviews do catalogo ('pv') — eventos 'ad' tem serie propria.
+  const { data: events, error } = await supabase
+    .from(EVENTS)
+    .select('day, vid, sid')
+    .eq('type', 'pv')
+    .gte('day', cutoff)
+    .limit(100000);
+  if (error) throw new Error(error.message);
+
+  const byDayMap = new Map();
+  const totVids = new Set();
+  const totSids = new Set();
+  for (const e of events || []) {
+    const day = String(e.day);
+    let d = byDayMap.get(day);
+    if (!d) byDayMap.set(day, (d = { pageviews: 0, vids: new Set(), sids: new Set() }));
+    d.pageviews++;
+    if (e.vid) {
+      d.vids.add(e.vid);
+      totVids.add(e.vid);
+    }
+    if (e.sid) {
+      d.sids.add(e.sid);
+      totSids.add(e.sid);
+    }
+  }
+
+  const byDay = [];
+  for (let i = 0; i < days; i++) {
+    const dt = new Date(cutoffDate);
+    dt.setDate(cutoffDate.getDate() + i);
+    const key = dt.toISOString().slice(0, 10);
+    const d = byDayMap.get(key);
+    byDay.push({
+      day: key,
+      pageviews: d ? d.pageviews : 0,
+      visitors: d ? d.vids.size : 0,
+      sessions: d ? d.sids.size : 0,
+    });
+  }
+
+  const sumRange = (n) => {
+    const daysSet = new Set(byDay.slice(-n).map((x) => x.day));
+    const ev = (events || []).filter((e) => daysSet.has(String(e.day)));
+    return {
+      pageviews: ev.length,
+      visitors: new Set(ev.map((e) => e.vid).filter(Boolean)).size,
+      sessions: new Set(ev.map((e) => e.sid).filter(Boolean)).size,
+    };
+  };
+
+  const { data: top, error: topErr } = await supabase
+    .from(TABLE)
+    .select('id, ref, title, views, status, sold_at')
+    .gt('views', 0)
+    .order('views', { ascending: false })
+    .limit(10);
+  if (topErr) throw new Error(topErr.message);
+
+  const { data: allViews, error: sumErr } = await supabase.from(TABLE).select('views');
+  if (sumErr) throw new Error(sumErr.message);
+
+  return {
+    days,
+    byDay,
+    totals: {
+      today: sumRange(1),
+      last7: sumRange(Math.min(7, days)),
+      range: {
+        pageviews: byDay.reduce((s, x) => s + x.pageviews, 0),
+        visitors: totVids.size,
+        sessions: totSids.size,
+      },
+    },
+    adViewsTotal: (allViews || []).reduce((s, r) => s + (Number(r.views) || 0), 0),
+    topAds: (top || []).map((a) => ({
+      id: a.id,
+      ref: a.ref,
+      title: a.title,
+      views: Number(a.views) || 0,
+      status: a.status,
+      soldAt: a.sold_at,
+    })),
+  };
 }
 
 // ---- Rascunhos do Telegram (um por chat) ---------------------------------

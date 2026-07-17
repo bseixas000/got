@@ -28,3 +28,9 @@ export const releaseExpiredReservations = impl.releaseExpiredReservations;
 export const getTgDraft = impl.getTgDraft;
 export const saveTgDraft = impl.saveTgDraft;
 export const deleteTgDraft = impl.deleteTgDraft;
+
+// Analytics
+export const incrementAdViews = impl.incrementAdViews;
+export const trackEvent = impl.trackEvent;
+export const analyticsSummary = impl.analyticsSummary;
+export const adViewsSeries = impl.adViewsSeries;
