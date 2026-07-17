@@ -40,6 +40,10 @@ export const config = {
   // Janela de reserva (horas) antes da liberacao automatica.
   reserveHours: Math.max(1, Number(process.env.RESERVE_HOURS) || 8),
 
+  // Empresa (agrupador interno) atribuida a anuncios vindos de bot/e-mail.
+  // Vazio = anuncios de ingestao entram sem empresa; o operador ajusta na revisao.
+  defaultCompanyCode: (process.env.DEFAULT_COMPANY_CODE || '').trim(),
+
   dataDir: path.join(ROOT, 'data'),
   dbFile: path.join(ROOT, 'data', 'db.json'),
   uploadsDir: path.join(ROOT, 'data', 'uploads'),

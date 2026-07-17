@@ -34,3 +34,10 @@ export const incrementAdViews = impl.incrementAdViews;
 export const trackEvent = impl.trackEvent;
 export const analyticsSummary = impl.analyticsSummary;
 export const adViewsSeries = impl.adViewsSeries;
+
+// Empresas (agrupador interno)
+export const listCompanies = impl.listCompanies;
+export const getCompany = impl.getCompany;
+export const createCompany = impl.createCompany;
+export const updateCompany = impl.updateCompany;
+export const deleteCompany = impl.deleteCompany;

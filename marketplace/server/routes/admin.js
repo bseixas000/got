@@ -30,6 +30,7 @@ function daysInCatalog(ad) {
 }
 
 // Converte anuncio completo (inclui campos internos) para o admin.
+// companyCode/companyName sao INTERNOS: existem apenas aqui, nunca no publicView.
 function adminView(ad, extra = {}) {
   return {
     ...publicView(ad),
@@ -39,8 +40,28 @@ function adminView(ad, extra = {}) {
     updatedAt: ad.updatedAt,
     soldAt: ad.soldAt || null,
     daysInCatalog: daysInCatalog(ad),
+    companyCode: ad.companyCode || null,
     ...extra,
   };
+}
+
+const COMPANY_CODE_RE = /^\d{3}$/;
+
+// Normaliza/valida o companyCode vindo do painel ('' -> null; inexistente -> erro).
+async function resolveCompanyCode(raw) {
+  const code = String(raw ?? '').trim();
+  if (!code) return null;
+  if (!COMPANY_CODE_RE.test(code)) {
+    const e = new Error('Codigo de empresa invalido (use 3 digitos, ex.: 001)');
+    e.status = 400;
+    throw e;
+  }
+  if (!(await store.getCompany(code))) {
+    const e = new Error(`Empresa ${code} nao cadastrada`);
+    e.status = 400;
+    throw e;
+  }
+  return code;
 }
 
 // ---- Login / logout ------------------------------------------------------
@@ -92,7 +113,7 @@ router.get('/ads/:id/views-series', async (req, res, next) => {
 
 router.get('/ads', async (req, res, next) => {
   try {
-    const { status, search, source, sort, category, sold, from, to } = req.query;
+    const { status, search, source, sort, category, sold, from, to, company } = req.query;
     const soldFilter = sold === 'true' ? true : sold === 'false' ? false : undefined;
     const ads = await store.listAds({
       status: status || undefined,
@@ -103,10 +124,11 @@ router.get('/ads', async (req, res, next) => {
       sold: soldFilter,
       from,
       to,
+      company: company || undefined,
     });
 
     // Contagem de reservas + reserva ativa por anuncio (uma consulta so).
-    const all = await store.listReservations({});
+    const [all, companies] = await Promise.all([store.listReservations({}), store.listCompanies()]);
     const now = Date.now();
     const countMap = new Map();
     const activeSet = new Set();
@@ -114,9 +136,16 @@ router.get('/ads', async (req, res, next) => {
       countMap.set(r.adId, (countMap.get(r.adId) || 0) + 1);
       if (r.status === 'active' && new Date(r.expiresAt).getTime() > now) activeSet.add(r.adId);
     }
+    const companyNames = new Map(companies.map((c) => [c.code, c.name]));
 
     res.json({
-      ads: ads.map((a) => adminView(a, { reserveCount: countMap.get(a.id) || 0, reserved: activeSet.has(a.id) })),
+      ads: ads.map((a) =>
+        adminView(a, {
+          reserveCount: countMap.get(a.id) || 0,
+          reserved: activeSet.has(a.id),
+          companyName: a.companyCode ? companyNames.get(a.companyCode) || null : null,
+        })
+      ),
       count: ads.length,
     });
   } catch (err) {
@@ -128,11 +157,18 @@ router.get('/ads/:id', async (req, res, next) => {
   try {
     const ad = await store.getAd(req.params.id);
     if (!ad) return res.status(404).json({ error: 'Nao encontrado' });
-    const [reservations, active] = await Promise.all([
+    const [reservations, active, company] = await Promise.all([
       store.listReservations({ adId: ad.id }),
       store.activeReservation(ad.id),
+      ad.companyCode ? store.getCompany(ad.companyCode) : null,
     ]);
-    res.json(adminView(ad, { reserveCount: reservations.length, reserved: Boolean(active) }));
+    res.json(
+      adminView(ad, {
+        reserveCount: reservations.length,
+        reserved: Boolean(active),
+        companyName: company ? company.name : null,
+      })
+    );
   } catch (err) {
     next(err);
   }
@@ -152,6 +188,7 @@ router.get('/ads/:id/reservations', async (req, res, next) => {
 router.post('/ads', upload.array('images', 12), async (req, res, next) => {
   try {
     const b = req.body || {};
+    const companyCode = await resolveCompanyCode(b.companyCode);
     const images = await persistUploads(req.files);
     const priceNum = b.price !== undefined && b.price !== '' ? Number(b.price) : null;
     const ad = await store.createAd({
@@ -164,6 +201,7 @@ router.post('/ads', upload.array('images', 12), async (req, res, next) => {
       images,
       source: 'manual',
       status: b.status === 'published' ? 'published' : 'backlog',
+      companyCode,
     });
     res.status(201).json(adminView(ad, { reserveCount: 0, reserved: false }));
   } catch (err) {
@@ -183,10 +221,64 @@ router.put('/ads/:id', async (req, res, next) => {
       const n = b.price === '' || b.price === null ? null : Number(b.price);
       patch.price = Number.isFinite(n) ? n : null;
     }
+    if ('companyCode' in b) patch.companyCode = await resolveCompanyCode(b.companyCode);
     const ad = await store.updateAd(req.params.id, patch);
     if (!ad) return res.status(404).json({ error: 'Nao encontrado' });
     res.json(adminView(ad));
   } catch (err) {
+    next(err);
+  }
+});
+
+// ---- Empresas (agrupador interno) ---------------------------------------
+router.get('/companies', async (_req, res, next) => {
+  try {
+    res.json({ companies: await store.listCompanies() });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post('/companies', async (req, res, next) => {
+  try {
+    const b = req.body || {};
+    const code = String(b.code || '').trim();
+    const name = String(b.name || '').trim();
+    if (!COMPANY_CODE_RE.test(code)) return res.status(400).json({ error: 'Codigo deve ter 3 digitos (ex.: 001)' });
+    if (!name) return res.status(400).json({ error: 'Informe o nome da empresa' });
+    const company = await store.createCompany({ code, name, notes: b.notes ? String(b.notes) : null });
+    res.status(201).json(company);
+  } catch (err) {
+    if (err.code === 'DUPLICATE') return res.status(409).json({ error: 'Ja existe uma empresa com esse codigo' });
+    next(err);
+  }
+});
+
+router.put('/companies/:code', async (req, res, next) => {
+  try {
+    const b = req.body || {};
+    const patch = {};
+    if ('name' in b) {
+      const name = String(b.name || '').trim();
+      if (!name) return res.status(400).json({ error: 'Nome nao pode ficar vazio' });
+      patch.name = name;
+    }
+    if ('notes' in b) patch.notes = b.notes ? String(b.notes) : null;
+    const company = await store.updateCompany(req.params.code, patch);
+    if (!company) return res.status(404).json({ error: 'Empresa nao encontrada' });
+    res.json(company);
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.delete('/companies/:code', async (req, res, next) => {
+  try {
+    const company = await store.deleteCompany(req.params.code);
+    if (!company) return res.status(404).json({ error: 'Empresa nao encontrada' });
+    res.json({ ok: true });
+  } catch (err) {
+    if (err.code === 'HAS_ADS') return res.status(409).json({ error: 'Empresa possui anuncios vinculados; mova-os antes de excluir' });
     next(err);
   }
 });

@@ -27,6 +27,7 @@
       <div class="admin-stats" id="stats"></div>
       <div class="admin-actions">
         <a href="/" target="_blank" class="btn btn-ghost">Ver catálogo ↗</a>
+        <button id="companies-btn" class="btn btn-ghost">🏢 Empresas</button>
         <button id="new-btn" class="btn btn-primary">+ Novo anúncio</button>
         <button id="logout-btn" class="btn btn-ghost">Sair</button>
       </div>
@@ -43,6 +44,7 @@
     <div class="filters-bar">
       <input id="admin-search" class="admin-search" type="search" placeholder="Buscar (título, descrição, código NNB-…)" />
       <select id="filter-category" class="filter-select"><option value="">Todas categorias</option></select>
+      <select id="filter-company" class="filter-select"><option value="">Todas empresas</option></select>
       <select id="filter-sold" class="filter-select">
         <option value="">Vendidos e não vendidos</option>
         <option value="false">Só não vendidos</option>
@@ -110,6 +112,11 @@
           <label>Preço (R$)<input name="price" type="number" step="0.01" min="0" placeholder="999.90" /></label>
           <label>Categoria<input name="category" placeholder="Ex: Eletrônicos" /></label>
         </div>
+        <label>Empresa
+          <select name="companyCode" id="new-company">
+            <option value="">— sem empresa —</option>
+          </select>
+        </label>
         <label>Descrição<textarea name="description" rows="4" placeholder="Detalhes do produto..."></textarea></label>
         <label>Contato<input name="contact" placeholder="Telefone/WhatsApp ou e-mail" /></label>
         <label class="file-drop">
@@ -121,6 +128,24 @@
           <label class="check"><input type="checkbox" name="publish" /> Publicar direto no catálogo</label>
           <button type="submit" class="btn btn-primary">Criar anúncio</button>
         </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: gestão de empresas -->
+  <div id="companies-modal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-backdrop" data-close-companies></div>
+    <div class="modal-card">
+      <button class="modal-close" data-close-companies aria-label="Fechar">&times;</button>
+      <h2>🏢 Empresas</h2>
+      <p class="companies-hint">Código interno de 3 dígitos que agrupa os anúncios por fornecedor. Nunca aparece no catálogo público.</p>
+      <div id="companies-list" class="companies-list"><!-- linhas --></div>
+      <form id="company-form" class="form company-form">
+        <div class="form-row form-row--company">
+          <label>Código<input name="code" placeholder="002" maxlength="3" inputmode="numeric" pattern="\d{3}" required /></label>
+          <label>Nome<input name="name" placeholder="Nome do fornecedor" required /></label>
+        </div>
+        <button type="submit" class="btn btn-primary">Adicionar empresa</button>
       </form>
     </div>
   </div>

@@ -22,6 +22,8 @@ Tarefa curta de operação (sem escrever código):
      (coluna views + função increment_ad_views + tabela analytics_events)
    - marketplace/cowork-deploy/migrations/10-ad-view-events.sql
      (coluna ad_id nos eventos, para a série por anúncio)
+   - marketplace/cowork-deploy/migrations/11-empresas.sql
+     (tabela companies + ads.company_code; cria a empresa padrão 001)
    Se alguma já tiver sido rodada, os "if not exists" tornam seguro rodar de novo.
 
 3. TESTE RÁPIDO (produção, após o deploy):
@@ -30,6 +32,8 @@ Tarefa curta de operação (sem escrever código):
    - Abrir um anúncio no catálogo 2x → contador 👁 sobe no card.
    - /admin → aba 📊 Analytics → tiles e gráfico carregam; baixar os 2 CSVs.
    - Logado no /admin, abrir o catálogo → a visita NÃO deve contar.
+   - /admin → 🏢 Empresas → criar a 002; vincular um anúncio no detalhe; a lista
+     mostra 002·NNB-…; conferir que o catálogo público NÃO exibe o código de empresa.
 
 Se um passo falhar, me traga a mensagem de erro exata em vez de tentar corrigir código.
 Ao final, me confirme: deploy publicado (URL), 3 migrações ok, testes ok.

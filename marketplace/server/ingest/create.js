@@ -22,6 +22,18 @@ export async function ingestAd({ text = '', subject = '', imagePaths = [], sourc
   // Modo "auto": publica direto quando o parser tem confianca (titulo + preco).
   const autoPublished = config.ingestMode === 'auto' && parsed.confident;
 
+  // Empresa padrao (DEFAULT_COMPANY_CODE): so aplica se existir no cadastro,
+  // para nao quebrar a FK no Postgres com um codigo digitado errado no env.
+  let companyCode = null;
+  if (config.defaultCompanyCode) {
+    try {
+      if (await store.getCompany(config.defaultCompanyCode)) companyCode = config.defaultCompanyCode;
+      else console.warn(`[ingest] DEFAULT_COMPANY_CODE=${config.defaultCompanyCode} nao cadastrada; anuncio sem empresa.`);
+    } catch (e) {
+      console.error('[ingest] falha ao checar empresa padrao:', e.message);
+    }
+  }
+
   const ad = await store.createAd({
     title: parsed.title,
     price: parsed.price,
@@ -33,6 +45,7 @@ export async function ingestAd({ text = '', subject = '', imagePaths = [], sourc
     source,
     sourceMeta,
     status: autoPublished ? 'published' : 'backlog',
+    companyCode,
   });
 
   console.log(

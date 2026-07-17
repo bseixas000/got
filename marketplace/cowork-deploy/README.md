@@ -90,6 +90,9 @@ rode as migrações em `migrations/` no SQL Editor do Supabase:
   e aba 📊 Analytics no painel (visitas, sessões, visitantes, gráfico diário, top anúncios),
   com Google Analytics 4 opcional via `GA_MEASUREMENT_ID`. Migração:
   `migrations/09-analytics.sql`.
+- **[`11-empresa-spec.md`](./11-empresa-spec.md)** — código de empresa (agrupador interno,
+  admin-only): `002·NNB-000021` no painel, filtro e CSV; nunca aparece no catálogo público.
+  Migração: `migrations/11-empresas.sql`. Env opcional: `DEFAULT_COMPANY_CODE`.
 
 Arquivos de apoio prontos para copiar:
 - [`schema.sql`](./schema.sql) — estrutura do banco (roda no SQL Editor do Supabase).

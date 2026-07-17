@@ -91,6 +91,10 @@ window.API = (function () {
     unsell: (id) => req('POST', `/api/admin/ads/${id}/unsell`, { auth: true }),
     analytics: (days = 30) => req('GET', '/api/admin/analytics?days=' + days, { auth: true }),
     adViewsSeries: (id, days = 30) => req('GET', `/api/admin/ads/${id}/views-series?days=` + days, { auth: true }),
+    companies: () => req('GET', '/api/admin/companies', { auth: true }),
+    createCompany: (data) => req('POST', '/api/admin/companies', { body: data, auth: true }),
+    updateCompany: (code, data) => req('PUT', '/api/admin/companies/' + code, { body: data, auth: true }),
+    deleteCompany: (code) => req('DELETE', '/api/admin/companies/' + code, { auth: true }),
     reservations: (id) => req('GET', `/api/admin/ads/${id}/reservations`, { auth: true }),
     releaseReservation: (id) => req('POST', `/api/admin/reservations/${id}/release`, { auth: true }),
   };
