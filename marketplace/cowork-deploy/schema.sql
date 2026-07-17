@@ -68,13 +68,16 @@ create unique index if not exists reservations_one_active
 create table if not exists public.analytics_events (
   id         bigint generated always as identity primary key,
   day        date not null default current_date,
-  type       text not null default 'pv',
+  type       text not null default 'pv',   -- 'pv' = pageview | 'ad' = visualizacao de anuncio
   path       text,
   vid        text,
   sid        text,
+  ad_id      uuid,                          -- preenchido quando type='ad'
   created_at timestamptz not null default now()
 );
 create index if not exists analytics_events_day_idx on public.analytics_events (day);
+create index if not exists analytics_events_ad_idx
+  on public.analytics_events (ad_id, day) where ad_id is not null;
 alter table public.analytics_events enable row level security;
 -- (sem policies para anon: apenas o service_role acessa os eventos)
 

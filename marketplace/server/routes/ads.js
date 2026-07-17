@@ -5,6 +5,7 @@ import { config, absoluteUrl } from '../config.js';
 import { buildPixPayload } from '../lib/pix.js';
 import { isValidCpf, maskCpf } from '../lib/cpf.js';
 import { sendReservationEmail, pixQrDataUrl } from '../lib/mailer.js';
+import { isValidToken } from '../middleware/auth.js';
 
 export const router = Router();
 
@@ -68,12 +69,20 @@ router.get('/ads/:id', async (req, res, next) => {
     // congelada apos a resposta). Falha no contador nao derruba o detalhe.
     // Nao mutamos `ad` aqui: no modo JSON o getAd devolve a referencia viva do
     // store, e o increment ja a atualizou — mutar de novo dobraria a contagem.
-    let views = (ad.views || 0) + 1;
-    try {
-      await store.incrementAdViews(ad.id);
-    } catch (e) {
-      views = ad.views || 0;
-      console.error('[views]', e.message);
+    // Visitas do OPERADOR nao contam: o painel/catalogo envia o token de admin
+    // no header x-admin-token, e so pulamos a contagem se ele for valido.
+    const isOperator = isValidToken(req.headers['x-admin-token'] || '');
+    let views = ad.views || 0;
+    if (!isOperator) {
+      views += 1;
+      try {
+        await store.incrementAdViews(ad.id);
+        // Evento para a serie temporal de visualizacoes deste anuncio.
+        await store.trackEvent({ type: 'ad', path: ad.ref || ad.id, adId: ad.id });
+      } catch (e) {
+        views = ad.views || 0;
+        console.error('[views]', e.message);
+      }
     }
     const active = await store.activeReservation(ad.id);
     res.json({ ...publicView(ad), views, reserved: Boolean(active), reservedUntil: active ? active.expiresAt : null });

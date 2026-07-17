@@ -64,12 +64,16 @@
       <section id="analytics-section" class="analytics hidden" aria-label="Analytics">
         <div class="analytics-toolbar">
           <h2>Visão geral</h2>
-          <select id="analytics-days" class="filter-select" aria-label="Período">
-            <option value="7">Últimos 7 dias</option>
-            <option value="14">Últimos 14 dias</option>
-            <option value="30" selected>Últimos 30 dias</option>
-            <option value="90">Últimos 90 dias</option>
-          </select>
+          <div class="analytics-actions">
+            <button id="csv-visits" class="btn btn-ghost btn-sm" title="Exportar a série diária de visitas">⬇ CSV visitas</button>
+            <button id="csv-ads" class="btn btn-ghost btn-sm" title="Exportar todos os anúncios com views/reservas">⬇ CSV anúncios</button>
+            <select id="analytics-days" class="filter-select" aria-label="Período">
+              <option value="7">Últimos 7 dias</option>
+              <option value="14">Últimos 14 dias</option>
+              <option value="30" selected>Últimos 30 dias</option>
+              <option value="90">Últimos 90 dias</option>
+            </select>
+          </div>
         </div>
         <div id="analytics-tiles" class="tiles"><!-- KPIs --></div>
         <div class="chart-card">

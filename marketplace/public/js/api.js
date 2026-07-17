@@ -10,9 +10,10 @@ window.API = (function () {
     else localStorage.removeItem(TOKEN_KEY);
   }
 
-  async function req(method, url, { body, auth = false, isForm = false } = {}) {
+  async function req(method, url, { body, auth = false, isForm = false, extraHeaders = null } = {}) {
     const headers = {};
     if (auth) headers['Authorization'] = 'Bearer ' + getToken();
+    if (extraHeaders) Object.assign(headers, extraHeaders);
     let payload = body;
     if (body && !isForm) {
       headers['Content-Type'] = 'application/json';
@@ -42,7 +43,12 @@ window.API = (function () {
       const q = new URLSearchParams(Object.entries(params).filter(([, v]) => v != null && v !== ''));
       return req('GET', '/api/ads?' + q.toString());
     },
-    getAd: (id) => req('GET', '/api/ads/' + id),
+    // Envia o token de admin (se logado neste navegador) para a visita do
+    // OPERADOR nao contar nas metricas.
+    getAd: (id) => {
+      const t = getToken();
+      return req('GET', '/api/ads/' + id, t ? { extraHeaders: { 'x-admin-token': t } } : {});
+    },
     categories: () => req('GET', '/api/categories'),
     reserve: (id, data) => req('POST', `/api/ads/${id}/reserve`, { body: data }),
     config: () => req('GET', '/api/config'),
@@ -84,6 +90,7 @@ window.API = (function () {
     sell: (id) => req('POST', `/api/admin/ads/${id}/sell`, { auth: true }),
     unsell: (id) => req('POST', `/api/admin/ads/${id}/unsell`, { auth: true }),
     analytics: (days = 30) => req('GET', '/api/admin/analytics?days=' + days, { auth: true }),
+    adViewsSeries: (id, days = 30) => req('GET', `/api/admin/ads/${id}/views-series?days=` + days, { auth: true }),
     reservations: (id) => req('GET', `/api/admin/ads/${id}/reservations`, { auth: true }),
     releaseReservation: (id) => req('POST', `/api/admin/reservations/${id}/release`, { auth: true }),
   };

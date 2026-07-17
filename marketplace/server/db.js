@@ -290,19 +290,41 @@ export function incrementAdViews(id) {
   return ad.views;
 }
 
-// Registra um evento de navegacao (pageview) vindo do catalogo.
-export function trackEvent({ type = 'pv', path = '', vid = '', sid = '' } = {}) {
+// Registra um evento: pageview do catalogo ('pv') ou visualizacao de anuncio ('ad').
+export function trackEvent({ type = 'pv', path = '', vid = '', sid = '', adId = null } = {}) {
   const events = db().events;
   events.push({
     type: String(type).slice(0, 10),
     path: String(path).slice(0, 200),
     vid: String(vid).slice(0, 40),
     sid: String(sid).slice(0, 40),
+    adId: adId ? String(adId).slice(0, 40) : null,
     day: today(),
     ts: Date.now(),
   });
   if (events.length > MAX_EVENTS) events.splice(0, events.length - MAX_EVENTS);
   persist();
+}
+
+// Serie diaria de visualizacoes de UM anuncio (eventos type='ad').
+export function adViewsSeries(adId, days = 30) {
+  const cutoffDate = new Date();
+  cutoffDate.setDate(cutoffDate.getDate() - (days - 1));
+  const cutoff = cutoffDate.toISOString().slice(0, 10);
+  const counts = new Map();
+  for (const e of db().events) {
+    if (e.type === 'ad' && e.adId === adId && e.day >= cutoff) {
+      counts.set(e.day, (counts.get(e.day) || 0) + 1);
+    }
+  }
+  const byDay = [];
+  for (let i = 0; i < days; i++) {
+    const dt = new Date(cutoffDate);
+    dt.setDate(cutoffDate.getDate() + i);
+    const key = dt.toISOString().slice(0, 10);
+    byDay.push({ day: key, views: counts.get(key) || 0 });
+  }
+  return byDay;
 }
 
 // Agrega os eventos dos ultimos N dias: serie diaria + totais + top anuncios.
@@ -311,7 +333,8 @@ export function analyticsSummary(days = 30) {
   cutoffDate.setDate(cutoffDate.getDate() - (days - 1));
   const cutoff = cutoffDate.toISOString().slice(0, 10);
 
-  const events = db().events.filter((e) => e.day >= cutoff);
+  // Somente pageviews do catalogo ('pv') — eventos 'ad' tem serie propria.
+  const events = db().events.filter((e) => e.day >= cutoff && e.type === 'pv');
 
   const byDayMap = new Map();
   const totVids = new Set();

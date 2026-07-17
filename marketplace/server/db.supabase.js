@@ -263,14 +263,45 @@ export async function incrementAdViews(id) {
   return true;
 }
 
-export async function trackEvent({ type = 'pv', path = '', vid = '', sid = '' } = {}) {
+export async function trackEvent({ type = 'pv', path = '', vid = '', sid = '', adId = null } = {}) {
   const { error } = await supabase.from(EVENTS).insert({
     type: String(type).slice(0, 10),
     path: String(path).slice(0, 200),
     vid: String(vid).slice(0, 40),
     sid: String(sid).slice(0, 40),
+    ad_id: adId || null,
   });
   if (error) throw new Error(error.message);
+}
+
+// Serie diaria de visualizacoes de UM anuncio (eventos type='ad').
+export async function adViewsSeries(adId, days = 30) {
+  const cutoffDate = new Date();
+  cutoffDate.setDate(cutoffDate.getDate() - (days - 1));
+  const cutoff = cutoffDate.toISOString().slice(0, 10);
+
+  const { data, error } = await supabase
+    .from(EVENTS)
+    .select('day')
+    .eq('type', 'ad')
+    .eq('ad_id', adId)
+    .gte('day', cutoff)
+    .limit(100000);
+  if (error) throw new Error(error.message);
+
+  const counts = new Map();
+  for (const e of data || []) {
+    const day = String(e.day);
+    counts.set(day, (counts.get(day) || 0) + 1);
+  }
+  const byDay = [];
+  for (let i = 0; i < days; i++) {
+    const dt = new Date(cutoffDate);
+    dt.setDate(cutoffDate.getDate() + i);
+    const key = dt.toISOString().slice(0, 10);
+    byDay.push({ day: key, views: counts.get(key) || 0 });
+  }
+  return byDay;
 }
 
 export async function analyticsSummary(days = 30) {
@@ -278,9 +309,11 @@ export async function analyticsSummary(days = 30) {
   cutoffDate.setDate(cutoffDate.getDate() - (days - 1));
   const cutoff = cutoffDate.toISOString().slice(0, 10);
 
+  // Somente pageviews do catalogo ('pv') — eventos 'ad' tem serie propria.
   const { data: events, error } = await supabase
     .from(EVENTS)
     .select('day, vid, sid')
+    .eq('type', 'pv')
     .gte('day', cutoff)
     .limit(100000);
   if (error) throw new Error(error.message);

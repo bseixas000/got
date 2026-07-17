@@ -29,7 +29,10 @@
   }
   const vid = getId(localStorage, 'mkt_vid'); // visitante (persiste entre visitas)
   const sid = getId(sessionStorage, 'mkt_sid'); // sessao (zera ao fechar a aba)
-  API.track({ vid, sid, events: [{ t: 'pv', path: location.pathname || '/' }] });
+  // Operador logado neste navegador nao conta como visita.
+  if (!API.getToken()) {
+    API.track({ vid, sid, events: [{ t: 'pv', path: location.pathname || '/' }] });
+  }
 
   // Google Analytics 4 (opcional): injeta o gtag se GA_MEASUREMENT_ID estiver configurado.
   API.config()

@@ -33,3 +33,4 @@ export const deleteTgDraft = impl.deleteTgDraft;
 export const incrementAdViews = impl.incrementAdViews;
 export const trackEvent = impl.trackEvent;
 export const analyticsSummary = impl.analyticsSummary;
+export const adViewsSeries = impl.adViewsSeries;

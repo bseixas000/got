@@ -293,6 +293,14 @@
       </div>
 
       <div class="res-block">
+        <h3>Visualizações · últimos 30 dias <span class="detail-views-total">(total: ${ad.views ?? 0})</span></h3>
+        <div class="detail-chart-wrap">
+          <div id="detail-chart" class="chart"><p class="loading">Carregando…</p></div>
+          <div id="detail-chart-tooltip" class="chart-tooltip hidden"></div>
+        </div>
+      </div>
+
+      <div class="res-block">
         <h3>Reservas (${reservations.length})</h3>
         ${resRows}
       </div>`;
@@ -306,9 +314,32 @@
       const [ad, resp] = await Promise.all([API.getAdAdmin(id), API.reservations(id)]);
       currentAd = ad;
       detailBody.innerHTML = detailHtml(ad, resp.reservations || []);
+      loadDetailChart(id);
     } catch (ex) {
       if (ex.status === 401) return showLogin();
       detailBody.innerHTML = '<p class="loading">Erro ao carregar.</p>';
+    }
+  }
+
+  // Grafico de visualizacoes do anuncio (serie de eventos; passa a contar a
+  // partir da ativacao do analytics — o total historico fica no contador).
+  async function loadDetailChart(id) {
+    const wrap = el('detail-chart');
+    if (!wrap) return;
+    try {
+      const { byDay } = await API.adViewsSeries(id, 30);
+      renderColumnChart(
+        wrap,
+        el('detail-chart-tooltip'),
+        byDay.map((d) => ({
+          day: d.day,
+          value: d.views,
+          tipHtml: `<b>${fmtDay(d.day)}</b><br>${d.views} visualizaç${d.views === 1 ? 'ão' : 'ões'}`,
+        })),
+        { height: 120, label: 'Visualizações por dia' }
+      );
+    } catch {
+      wrap.innerHTML = '<p class="res-empty">Sem dados de visualização ainda.</p>';
     }
   }
 
@@ -434,6 +465,7 @@
 
   // ---- Analytics ----
   const CHART_HUE = '#2563eb'; // série única, validado p/ contraste no fundo claro
+  let lastAnalytics = null; // último resumo carregado (usado no export CSV)
 
   async function loadAnalytics() {
     const days = Number(el('analytics-days').value) || 30;
@@ -441,6 +473,7 @@
     tiles.innerHTML = '<p class="loading">Carregando…</p>';
     try {
       const a = await API.analytics(days);
+      lastAnalytics = a;
       renderTiles(a);
       renderChart(a);
       renderTopAds(a);
@@ -450,6 +483,48 @@
     }
   }
   el('analytics-days').addEventListener('change', loadAnalytics);
+
+  // ---- Export CSV ----
+  // Ponto-e-virgula + BOM: abre certinho no Excel/LibreOffice em pt-BR.
+  function downloadCsv(filename, rows) {
+    const cell = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+    const csv = '\uFEFF' + rows.map((r) => r.map(cell).join(';')).join('\r\n');
+    const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 5000);
+  }
+
+  el('csv-visits').addEventListener('click', () => {
+    if (!lastAnalytics) return toast('Carregue o analytics primeiro.', 'err');
+    const rows = [['Dia', 'Visitas', 'Visitantes', 'Sessões']];
+    for (const d of lastAnalytics.byDay) rows.push([d.day, d.pageviews, d.visitors, d.sessions]);
+    downloadCsv(`visitas-${lastAnalytics.days}dias.csv`, rows);
+    toast('CSV de visitas exportado.');
+  });
+
+  el('csv-ads').addEventListener('click', async () => {
+    try {
+      const { ads } = await API.adminAds({ sort: 'recent' });
+      const rows = [
+        ['Código', 'Título', 'Categoria', 'Preço', 'Status', 'Vendido em', 'Views', 'Reservas', 'Dias em catálogo', 'Criado em', 'Publicado em', 'Origem'],
+      ];
+      for (const a of ads) {
+        rows.push([
+          a.ref || '', a.title, a.category || '', a.price ?? '', STATUS_LABEL[a.status] || a.status,
+          a.soldAt ? a.soldAt.slice(0, 10) : '', a.views ?? 0, a.reserveCount ?? 0, a.daysInCatalog ?? 0,
+          (a.createdAt || '').slice(0, 10), (a.publishedAt || '').slice(0, 10), a.source,
+        ]);
+      }
+      downloadCsv('anuncios.csv', rows);
+      toast('CSV de anúncios exportado.');
+    } catch (ex) {
+      if (ex.status === 401) return showLogin();
+      toast('Erro ao exportar.', 'err');
+    }
+  });
 
   function tile(label, value, sub = '') {
     return `<div class="tile"><div class="tile-value">${value}</div><div class="tile-label">${label}</div>${sub ? `<div class="tile-sub">${sub}</div>` : ''}</div>`;
@@ -471,21 +546,21 @@
     el('analytics-tiles').innerHTML = parts.join('');
   }
 
-  // Grafico de colunas (serie unica): topo arredondado ancorado na base,
+  const fmtDay = (iso) => iso.slice(8, 10) + '/' + iso.slice(5, 7);
+
+  // Grafico de colunas generico (serie unica): topo arredondado ancorado na base,
   // grade discreta, rotulos esparsos e tooltip por dia (área de hover cheia).
-  function renderChart(a) {
-    const wrap = el('analytics-chart');
-    const data = a.byDay;
+  // series = [{ day, value, tipHtml }]
+  function renderColumnChart(wrap, tip, series, { height = 200, label = '' } = {}) {
     const W = Math.max(wrap.clientWidth || 640, 320);
-    const H = 200;
+    const H = height;
     const pad = { top: 12, right: 8, bottom: 24, left: 34 };
     const iw = W - pad.left - pad.right;
     const ih = H - pad.top - pad.bottom;
-    const max = Math.max(1, ...data.map((d) => d.pageviews));
-    const step = iw / data.length;
+    const max = Math.max(1, ...series.map((d) => d.value));
+    const step = iw / series.length;
     const barW = Math.max(3, Math.min(28, step - 2)); // 2px de respiro entre colunas
 
-    // Ticks do eixo Y: 0, metade e maximo (inteiros).
     const yTicks = [0, Math.ceil(max / 2), max];
     const y = (v) => pad.top + ih - (v / max) * ih;
 
@@ -498,34 +573,28 @@
       return `M${x},${pad.top + ih} V${yTop + r} Q${x},${yTop} ${x + r},${yTop} H${x + barW - r} Q${x + barW},${yTop} ${x + barW},${yTop + r} V${pad.top + ih} Z`;
     };
 
-    // Rotulos do eixo X esparsos (~6 no maximo).
-    const every = Math.max(1, Math.ceil(data.length / 6));
-    const fmtDay = (iso) => iso.slice(8, 10) + '/' + iso.slice(5, 7);
+    const every = Math.max(1, Math.ceil(series.length / 6));
 
-    let svg = `<svg viewBox="0 0 ${W} ${H}" width="100%" height="${H}" role="img" aria-label="Visitas por dia">`;
+    let svg = `<svg viewBox="0 0 ${W} ${H}" width="100%" height="${H}" role="img" aria-label="${label}">`;
     for (const tval of yTicks) {
       svg += `<line x1="${pad.left}" y1="${y(tval)}" x2="${W - pad.right}" y2="${y(tval)}" stroke="#e2e8f0" stroke-width="1"/>`;
       svg += `<text x="${pad.left - 6}" y="${y(tval) + 4}" text-anchor="end" font-size="10" fill="#64748b">${tval}</text>`;
     }
-    data.forEach((d, i) => {
+    series.forEach((d, i) => {
       const x = pad.left + i * step + (step - barW) / 2;
-      const path = bar(x, d.pageviews);
+      const path = bar(x, d.value);
       if (path) svg += `<path d="${path}" fill="${CHART_HUE}"/>`;
       if (i % every === 0) {
         svg += `<text x="${pad.left + i * step + step / 2}" y="${H - 8}" text-anchor="middle" font-size="10" fill="#64748b">${fmtDay(d.day)}</text>`;
       }
-      // Área de hover do dia inteiro (alvo maior que a coluna).
       svg += `<rect class="hit" data-i="${i}" x="${pad.left + i * step}" y="${pad.top}" width="${step}" height="${ih}" fill="transparent"/>`;
     });
     svg += '</svg>';
     wrap.innerHTML = svg;
 
-    // Tooltip
-    const tip = el('chart-tooltip');
     wrap.querySelectorAll('.hit').forEach((r) => {
       r.addEventListener('mouseenter', () => {
-        const d = data[Number(r.dataset.i)];
-        tip.innerHTML = `<b>${fmtDay(d.day)}</b><br>${d.pageviews} visitas<br>${d.visitors} visitantes · ${d.sessions} sessões`;
+        tip.innerHTML = series[Number(r.dataset.i)].tipHtml;
         tip.classList.remove('hidden');
       });
       r.addEventListener('mousemove', (ev) => {
@@ -535,6 +604,19 @@
       });
       r.addEventListener('mouseleave', () => tip.classList.add('hidden'));
     });
+  }
+
+  function renderChart(a) {
+    renderColumnChart(
+      el('analytics-chart'),
+      el('chart-tooltip'),
+      a.byDay.map((d) => ({
+        day: d.day,
+        value: d.pageviews,
+        tipHtml: `<b>${fmtDay(d.day)}</b><br>${d.pageviews} visitas<br>${d.visitors} visitantes · ${d.sessions} sessões`,
+      })),
+      { label: 'Visitas por dia' }
+    );
   }
 
   function renderTopAds(a) {
