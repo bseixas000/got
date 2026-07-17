@@ -8,7 +8,8 @@
   const detailModal = el('detail-modal');
   const detailBody = el('detail-body');
 
-  const state = { status: 'backlog', search: '', category: '', sold: '', date: '' };
+  const state = { status: 'backlog', search: '', category: '', sold: '', date: '', company: '' };
+  let companies = []; // cache do cadastro de empresas (agrupador interno)
 
   const esc = (s = '') =>
     String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -39,6 +40,7 @@
     loginBox.classList.add('hidden');
     app.classList.remove('hidden');
     loadCategoryFilter();
+    loadCompanies();
     refresh();
   }
   function showLogin() {
@@ -99,6 +101,39 @@
     } catch {}
   }
 
+  // ---- Empresas: cache + selects -----------------------------------------
+  async function loadCompanies() {
+    try {
+      companies = (await API.companies()).companies || [];
+    } catch {
+      companies = [];
+    }
+    // Filtro da barra
+    const filter = el('filter-company');
+    const cur = filter.value;
+    filter.innerHTML =
+      '<option value="">Todas empresas</option>' +
+      companies.map((c) => `<option value="${attr(c.code)}">${attr(c.code)} · ${esc(c.name)}</option>`).join('');
+    filter.value = cur;
+    // Select do formulario de novo anuncio
+    fillCompanySelect(el('new-company'), '');
+  }
+
+  function fillCompanySelect(sel, selected) {
+    if (!sel) return;
+    sel.innerHTML =
+      '<option value="">— sem empresa —</option>' +
+      companies
+        .map(
+          (c) =>
+            `<option value="${attr(c.code)}" ${c.code === selected ? 'selected' : ''}>${attr(c.code)} · ${esc(c.name)}</option>`
+        )
+        .join('');
+  }
+
+  // Codigo composto interno: 001·NNB-000021 (so o do item quando sem empresa).
+  const composedRef = (ad) => (ad.companyCode ? `${ad.companyCode}·${ad.ref || ''}` : ad.ref || '');
+
   const analyticsSection = el('analytics-section');
   const filtersBar = document.querySelector('.filters-bar');
 
@@ -141,6 +176,10 @@
     state.sold = e.target.value;
     loadList();
   });
+  el('filter-company').addEventListener('change', (e) => {
+    state.company = e.target.value;
+    loadList();
+  });
   el('filter-date').addEventListener('change', (e) => {
     state.date = e.target.value;
     loadList();
@@ -171,7 +210,7 @@
         <div class="row-main">
           <div class="row-title">${esc(ad.title)}</div>
           <div class="row-sub">
-            <span class="row-ref">${esc(ad.ref || '')}</span>
+            <span class="row-ref" title="${attr(ad.companyName || '')}">${esc(composedRef(ad))}</span>
             <span>${SOURCE_BADGE[ad.source] || ''} ${esc(ad.category || 'sem categoria')}</span>
           </div>
         </div>
@@ -200,6 +239,7 @@
         category: state.category,
         sold: state.sold,
         from: fromForDate(state.date),
+        company: state.company,
         sort: 'recent',
       };
       const { ads, count } = await API.adminAds(params);
@@ -263,7 +303,7 @@
     const priceVal = ad.price != null ? ad.price : '';
     return `
       <div class="detail-head">
-        <h2>${esc(ad.ref || '')} <span class="status-badge status-${ad.status}">${STATUS_LABEL[ad.status] || ad.status}</span>
+        <h2>${esc(composedRef(ad))} <span class="status-badge status-${ad.status}">${STATUS_LABEL[ad.status] || ad.status}</span>
           ${ad.soldAt ? '<span class="status-badge status-sold">Vendido</span>' : ''}
           ${ad.reserved ? '<span class="status-badge status-reserved">Reservado</span>' : ''}
         </h2>
@@ -280,6 +320,7 @@
           <label class="fld">Preço (R$)<input data-f="price" type="number" step="0.01" value="${priceVal}" placeholder="a combinar" /></label>
           <label class="fld">Categoria<input data-f="category" value="${attr(ad.category || '')}" placeholder="—" /></label>
         </div>
+        <label class="fld">Empresa<select data-f="companyCode" id="detail-company"></select></label>
         <label class="fld">Descrição<textarea data-f="description" rows="3">${esc(ad.description || '')}</textarea></label>
         <label class="fld">Contato<input data-f="contact" value="${attr(ad.contact || '')}" placeholder="—" /></label>
       </div>
@@ -314,6 +355,7 @@
       const [ad, resp] = await Promise.all([API.getAdAdmin(id), API.reservations(id)]);
       currentAd = ad;
       detailBody.innerHTML = detailHtml(ad, resp.reservations || []);
+      fillCompanySelect(el('detail-company'), ad.companyCode || '');
       loadDetailChart(id);
     } catch (ex) {
       if (ex.status === 401) return showLogin();
@@ -367,6 +409,7 @@
       description: val('description'),
       category: val('category'),
       contact: val('contact'),
+      companyCode: val('companyCode') ?? '',
     };
   }
 
@@ -509,11 +552,12 @@
     try {
       const { ads } = await API.adminAds({ sort: 'recent' });
       const rows = [
-        ['Código', 'Título', 'Categoria', 'Preço', 'Status', 'Vendido em', 'Views', 'Reservas', 'Dias em catálogo', 'Criado em', 'Publicado em', 'Origem'],
+        ['Código', 'Empresa', 'Título', 'Categoria', 'Preço', 'Status', 'Vendido em', 'Views', 'Reservas', 'Dias em catálogo', 'Criado em', 'Publicado em', 'Origem'],
       ];
       for (const a of ads) {
+        const empresa = a.companyCode ? `${a.companyCode} · ${a.companyName || ''}`.trim() : '';
         rows.push([
-          a.ref || '', a.title, a.category || '', a.price ?? '', STATUS_LABEL[a.status] || a.status,
+          composedRef(a), empresa, a.title, a.category || '', a.price ?? '', STATUS_LABEL[a.status] || a.status,
           a.soldAt ? a.soldAt.slice(0, 10) : '', a.views ?? 0, a.reserveCount ?? 0, a.daysInCatalog ?? 0,
           (a.createdAt || '').slice(0, 10), (a.publishedAt || '').slice(0, 10), a.source,
         ]);
@@ -647,6 +691,84 @@
       tr.addEventListener('click', () => openDetail(tr.dataset.id));
     });
   }
+
+  // ---- Gestão de empresas (modal) ----
+  const companiesModal = el('companies-modal');
+  el('companies-btn').addEventListener('click', () => {
+    companiesModal.classList.remove('hidden');
+    renderCompaniesList();
+  });
+  companiesModal.addEventListener('click', (e) => {
+    if (e.target.hasAttribute('data-close-companies')) companiesModal.classList.add('hidden');
+  });
+
+  function renderCompaniesList() {
+    const wrap = el('companies-list');
+    if (!companies.length) {
+      wrap.innerHTML = '<p class="res-empty">Nenhuma empresa cadastrada.</p>';
+      return;
+    }
+    wrap.innerHTML = companies
+      .map(
+        (c) => `
+      <div class="company-row" data-code="${attr(c.code)}">
+        <span class="row-ref">${esc(c.code)}</span>
+        <span class="company-name">${esc(c.name)}</span>
+        <span class="company-count">${c.adCount} anúncio${c.adCount === 1 ? '' : 's'}</span>
+        <span class="company-actions">
+          <button class="btn btn-ghost btn-sm" data-rename="${attr(c.code)}">Renomear</button>
+          <button class="btn btn-danger btn-sm" data-delete="${attr(c.code)}">Excluir</button>
+        </span>
+      </div>`
+      )
+      .join('');
+  }
+
+  el('companies-list').addEventListener('click', async (e) => {
+    const rename = e.target.closest('[data-rename]');
+    if (rename) {
+      const code = rename.dataset.rename;
+      const current = companies.find((c) => c.code === code);
+      const name = prompt(`Novo nome para a empresa ${code}:`, current ? current.name : '');
+      if (!name || !name.trim()) return;
+      try {
+        await API.updateCompany(code, { name: name.trim() });
+        toast('Empresa renomeada.');
+        await loadCompanies();
+        renderCompaniesList();
+      } catch (ex) {
+        toast('Erro: ' + ex.message, 'err');
+      }
+      return;
+    }
+    const del = e.target.closest('[data-delete]');
+    if (del) {
+      const code = del.dataset.delete;
+      if (!confirm(`Excluir a empresa ${code}? Só é possível sem anúncios vinculados.`)) return;
+      try {
+        await API.deleteCompany(code);
+        toast('Empresa excluída.');
+        await loadCompanies();
+        renderCompaniesList();
+      } catch (ex) {
+        toast(ex.message, 'err'); // 409: possui anuncios vinculados
+      }
+    }
+  });
+
+  el('company-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const f = e.target;
+    try {
+      await API.createCompany({ code: f.code.value.trim(), name: f.name.value.trim() });
+      toast('Empresa criada.');
+      f.reset();
+      await loadCompanies();
+      renderCompaniesList();
+    } catch (ex) {
+      toast(ex.message, 'err');
+    }
+  });
 
   // ---- Novo anúncio ----
   const newModal = el('new-modal');

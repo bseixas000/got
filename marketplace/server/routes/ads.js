@@ -10,6 +10,8 @@ import { isValidToken } from '../middleware/auth.js';
 export const router = Router();
 
 // Formata um anuncio para o cliente: expande URLs de imagem e formata o preco.
+// PRIVACIDADE: NUNCA inclua aqui campos internos como companyCode/companyName —
+// esta view alimenta todas as rotas publicas (lista, detalhe, reserva).
 export function publicView(ad) {
   return {
     id: ad.id,

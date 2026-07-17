@@ -11,6 +11,17 @@ create extension if not exists "pgcrypto";
 -- Sequence do codigo sequencial do anuncio (NNB-000001, NNB-000002, ...)
 create sequence if not exists ad_ref_seq;
 
+-- Empresas (agrupador interno, admin-only: nunca aparece no catalogo publico)
+create table if not exists public.companies (
+  code       text primary key,           -- '001', '002', ... (3 digitos)
+  name       text not null,
+  notes      text,
+  created_at timestamptz not null default now()
+);
+alter table public.companies enable row level security;  -- sem policies: so service_role
+insert into public.companies (code, name) values ('001', 'Empresa 001')
+on conflict (code) do nothing;
+
 create table if not exists public.ads (
   id           uuid primary key default gen_random_uuid(),
   ref          text unique default ('NNB-' || lpad(nextval('ad_ref_seq')::text, 6, '0')),
@@ -27,10 +38,12 @@ create table if not exists public.ads (
   source_meta  jsonb,
   sold_at      timestamptz,                          -- null = nao vendido
   views        integer not null default 0,           -- visualizacoes do detalhe
+  company_code text references public.companies(code), -- agrupador interno (admin-only)
   created_at   timestamptz not null default now(),
   updated_at   timestamptz not null default now(),
   published_at timestamptz
 );
+create index if not exists ads_company_idx on public.ads (company_code);
 
 -- Incremento atomico do contador de visualizacoes.
 create or replace function public.increment_ad_views(p_ad_id uuid)

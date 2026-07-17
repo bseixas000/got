@@ -6,7 +6,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { config } from './config.js';
 
-const EMPTY = { ads: [], reservations: [], tgDrafts: {}, events: [], meta: { version: 2, refSeq: 0 } };
+const EMPTY = { ads: [], reservations: [], tgDrafts: {}, events: [], companies: [], meta: { version: 2, refSeq: 0 } };
 
 // Limite de eventos brutos guardados no arquivo JSON (modo local).
 const MAX_EVENTS = 50000;
@@ -31,6 +31,7 @@ function load() {
       reservations: Array.isArray(parsed.reservations) ? parsed.reservations : [],
       tgDrafts: parsed.tgDrafts && typeof parsed.tgDrafts === 'object' ? parsed.tgDrafts : {},
       events: Array.isArray(parsed.events) ? parsed.events : [],
+      companies: Array.isArray(parsed.companies) ? parsed.companies : [],
       meta: { ...EMPTY.meta, ...(parsed.meta || {}) },
     };
   } catch {
@@ -81,7 +82,7 @@ function nextRef() {
 
 // ---- Operacoes sobre anuncios -------------------------------------------
 
-export function listAds({ status, search, category, source, sort = 'recent', sold, from, to } = {}) {
+export function listAds({ status, search, category, source, sort = 'recent', sold, from, to, company } = {}) {
   let ads = db().ads.slice();
 
   if (status) {
@@ -89,6 +90,7 @@ export function listAds({ status, search, category, source, sort = 'recent', sol
     ads = ads.filter((a) => set.has(a.status));
   }
   if (source) ads = ads.filter((a) => a.source === source);
+  if (company) ads = ads.filter((a) => a.companyCode === company);
   if (category) ads = ads.filter((a) => (a.category || '').toLowerCase() === category.toLowerCase());
   if (sold === true) ads = ads.filter((a) => a.soldAt);
   else if (sold === false) ads = ads.filter((a) => !a.soldAt);
@@ -146,6 +148,7 @@ export function createAd(data = {}) {
     sourceMeta: data.sourceMeta || null,
     soldAt: data.soldAt || null,
     views: 0,
+    companyCode: data.companyCode || null, // agrupador interno (nunca vai ao publico)
     createdAt: ts,
     updatedAt: ts,
     publishedAt: data.status === 'published' ? ts : null,
@@ -159,7 +162,7 @@ export function updateAd(id, patch = {}) {
   const ad = getAd(id);
   if (!ad) return null;
 
-  const allowed = ['title', 'price', 'priceText', 'currency', 'description', 'category', 'contact', 'images', 'status', 'soldAt'];
+  const allowed = ['title', 'price', 'priceText', 'currency', 'description', 'category', 'contact', 'images', 'status', 'soldAt', 'companyCode'];
   for (const key of allowed) {
     if (key in patch) ad[key] = patch[key];
   }
@@ -404,6 +407,56 @@ export function analyticsSummary(days = 30) {
     adViewsTotal: ads.reduce((s, a) => s + (a.views || 0), 0),
     topAds,
   };
+}
+
+// ---- Empresas (agrupador interno, admin-only) ----------------------------
+
+export function listCompanies() {
+  const counts = new Map();
+  for (const a of db().ads) if (a.companyCode) counts.set(a.companyCode, (counts.get(a.companyCode) || 0) + 1);
+  return db()
+    .companies.slice()
+    .sort((a, b) => a.code.localeCompare(b.code))
+    .map((c) => ({ ...c, adCount: counts.get(c.code) || 0 }));
+}
+
+export function getCompany(code) {
+  return db().companies.find((c) => c.code === code) || null;
+}
+
+export function createCompany({ code, name, notes = null }) {
+  if (getCompany(code)) {
+    const err = new Error('Codigo de empresa ja existe');
+    err.code = 'DUPLICATE';
+    throw err;
+  }
+  const company = { code, name, notes, createdAt: nowIso() };
+  db().companies.push(company);
+  persist();
+  return company;
+}
+
+export function updateCompany(code, patch = {}) {
+  const c = getCompany(code);
+  if (!c) return null;
+  if ('name' in patch) c.name = patch.name;
+  if ('notes' in patch) c.notes = patch.notes;
+  persist();
+  return c;
+}
+
+// Retorna null se nao existe; lanca HAS_ADS se houver anuncios vinculados.
+export function deleteCompany(code) {
+  const c = getCompany(code);
+  if (!c) return null;
+  if (db().ads.some((a) => a.companyCode === code)) {
+    const err = new Error('Empresa possui anuncios vinculados');
+    err.code = 'HAS_ADS';
+    throw err;
+  }
+  db().companies = db().companies.filter((x) => x.code !== code);
+  persist();
+  return c;
 }
 
 // ---- Rascunhos do Telegram (um por chat) ---------------------------------

@@ -25,6 +25,7 @@ const rowToAd = (r) =>
     sourceMeta: r.source_meta || null,
     soldAt: r.sold_at || null,
     views: Number(r.views) || 0,
+    companyCode: r.company_code || null,
     createdAt: r.created_at,
     updatedAt: r.updated_at,
     publishedAt: r.published_at,
@@ -49,12 +50,13 @@ const sanitize = (s) => String(s || '').replace(/[,()]/g, ' ').trim();
 
 // ---- Anuncios -----------------------------------------------------------
 
-export async function listAds({ status, search, category, source, sort = 'recent', sold, from, to } = {}) {
+export async function listAds({ status, search, category, source, sort = 'recent', sold, from, to, company } = {}) {
   let q = supabase.from(TABLE).select('*');
   if (status) {
     q = Array.isArray(status) ? q.in('status', status) : q.eq('status', status);
   }
   if (source) q = q.eq('source', source);
+  if (company) q = q.eq('company_code', company);
   if (category) q = q.ilike('category', category);
   if (sold === true) q = q.not('sold_at', 'is', null);
   else if (sold === false) q = q.is('sold_at', null);
@@ -105,6 +107,7 @@ export async function createAd(data = {}) {
     source: data.source || 'manual',
     source_meta: data.sourceMeta || null,
     sold_at: data.soldAt || null,
+    company_code: data.companyCode || null,
     published_at: data.status === 'published' ? new Date().toISOString() : null,
   };
   // ref e gerado por sequence no banco; so enviamos se explicitamente fornecido (migracao).
@@ -129,6 +132,7 @@ export async function updateAd(id, patch = {}) {
     images: 'images',
     status: 'status',
     soldAt: 'sold_at',
+    companyCode: 'company_code',
   };
   const row = {};
   for (const [k, col] of Object.entries(map)) if (k in patch) row[col] = patch[k];
@@ -396,6 +400,75 @@ export async function analyticsSummary(days = 30) {
       soldAt: a.sold_at,
     })),
   };
+}
+
+// ---- Empresas (agrupador interno, admin-only) ----------------------------
+
+const COMPANIES = 'companies';
+
+const rowToCompany = (r) =>
+  r && { code: r.code, name: r.name, notes: r.notes || null, createdAt: r.created_at };
+
+export async function listCompanies() {
+  const [{ data: comps, error: e1 }, { data: adRows, error: e2 }] = await Promise.all([
+    supabase.from(COMPANIES).select('*').order('code'),
+    supabase.from(TABLE).select('company_code').not('company_code', 'is', null),
+  ]);
+  if (e1) throw new Error(e1.message);
+  if (e2) throw new Error(e2.message);
+  const counts = new Map();
+  for (const r of adRows || []) counts.set(r.company_code, (counts.get(r.company_code) || 0) + 1);
+  return (comps || []).map((r) => ({ ...rowToCompany(r), adCount: counts.get(r.code) || 0 }));
+}
+
+export async function getCompany(code) {
+  const { data, error } = await supabase.from(COMPANIES).select('*').eq('code', code).maybeSingle();
+  if (error) throw new Error(error.message);
+  return rowToCompany(data);
+}
+
+export async function createCompany({ code, name, notes = null }) {
+  const { data, error } = await supabase
+    .from(COMPANIES)
+    .insert({ code, name, notes })
+    .select()
+    .single();
+  if (error) {
+    if (error.code === '23505') {
+      const e = new Error('Codigo de empresa ja existe');
+      e.code = 'DUPLICATE';
+      throw e;
+    }
+    throw new Error(error.message);
+  }
+  return rowToCompany(data);
+}
+
+export async function updateCompany(code, patch = {}) {
+  const row = {};
+  if ('name' in patch) row.name = patch.name;
+  if ('notes' in patch) row.notes = patch.notes;
+  const { data, error } = await supabase.from(COMPANIES).update(row).eq('code', code).select().maybeSingle();
+  if (error) throw new Error(error.message);
+  return rowToCompany(data);
+}
+
+export async function deleteCompany(code) {
+  const company = await getCompany(code);
+  if (!company) return null;
+  const { count, error: cntErr } = await supabase
+    .from(TABLE)
+    .select('id', { count: 'exact', head: true })
+    .eq('company_code', code);
+  if (cntErr) throw new Error(cntErr.message);
+  if ((count || 0) > 0) {
+    const e = new Error('Empresa possui anuncios vinculados');
+    e.code = 'HAS_ADS';
+    throw e;
+  }
+  const { error } = await supabase.from(COMPANIES).delete().eq('code', code);
+  if (error) throw new Error(error.message);
+  return company;
 }
 
 // ---- Rascunhos do Telegram (um por chat) ---------------------------------
