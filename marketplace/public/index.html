@@ -5,20 +5,29 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>PC Telecom - Negócios</title>
   <meta name="description" content="PC Telecom - Negócios: equipamentos de telecom. Produtos, preços, descrições e fotos." />
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><text y='14' font-size='14'>🏷️</text></svg>" />
-  <link rel="stylesheet" href="/css/catalog.css" />
+  <meta name="theme-color" content="#f3ecdf" />
+  <link rel="icon" href="https://pctelecom.com.br/favicon-32x32.png" sizes="32x32" type="image/png" />
+  <link rel="stylesheet" href="/css/catalog.css?v=pc-20260811" />
 </head>
 <body>
   <header class="topbar">
     <div class="topbar-inner">
-      <a class="brand" href="/">
-        <span class="brand-mark">🏷️</span>
-        <span class="brand-name">PC Telecom - Negócios</span>
+      <a class="brand" href="https://pctelecom.com.br/" aria-label="Voltar ao site da PC Telecom">
+        <span class="brand-mark" aria-hidden="true">PC</span>
+        <span class="brand-copy">
+          <span class="brand-name">PC Telecom</span>
+          <span class="brand-subtitle">Equipamentos e negócios</span>
+        </span>
       </a>
       <div class="search">
         <input id="search" type="search" placeholder="Buscar por título, descrição, categoria..." autocomplete="off" />
       </div>
-      <a class="admin-link" href="/admin" title="Área do operador">Admin</a>
+      <div class="topbar-actions">
+        <a class="site-link" href="https://pctelecom.com.br/">
+          <span aria-hidden="true">←</span> Voltar ao site
+        </a>
+        <a class="admin-link" href="/admin" title="Área do operador">Admin</a>
+      </div>
     </div>
   </header>
 
@@ -36,6 +45,13 @@
   </nav>
 
   <main class="container">
+    <section class="catalog-intro" aria-labelledby="catalog-title">
+      <div>
+        <p class="catalog-kicker">LOJA PC TELECOM</p>
+        <h1 id="catalog-title">Equipamentos para manter seu negócio conectado.</h1>
+      </div>
+      <p>Produtos selecionados para redes, infraestrutura e telecomunicações, com atendimento próximo em cada negociação.</p>
+    </section>
     <p id="result-info" class="result-info"></p>
     <section id="grid" class="grid" aria-live="polite"><!-- cards --></section>
     <div id="empty" class="empty hidden">
@@ -53,7 +69,12 @@
   </div>
 
   <footer class="footer">
-    <p>PC Telecom - Negócios. Equipamentos de telecom.</p>
+    <a class="footer-brand" href="https://pctelecom.com.br/" aria-label="Voltar ao site da PC Telecom">
+      <span class="brand-mark" aria-hidden="true">PC</span>
+      <span>PC Telecom</span>
+    </a>
+    <p>Equipamentos e negócios · Atendimento de perto.</p>
+    <a class="footer-back" href="https://pctelecom.com.br/">Voltar ao site ↑</a>
   </footer>
 
   <script src="/js/api.js"></script>

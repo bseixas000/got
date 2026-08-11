@@ -3,17 +3,22 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Painel do Operador — Anúncios</title>
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><text y='14' font-size='14'>🏷️</text></svg>" />
-  <link rel="stylesheet" href="/css/admin.css" />
+  <title>PC Telecom · Painel do Operador</title>
+  <meta name="theme-color" content="#f3ecdf" />
+  <link rel="icon" href="https://pctelecom.com.br/favicon-32x32.png" sizes="32x32" type="image/png" />
+  <link rel="stylesheet" href="/css/admin.css?v=pc-20260811" />
 </head>
 <body>
   <!-- Login -->
   <div id="login" class="login">
     <form id="login-form" class="login-card">
-      <div class="login-logo">🏷️</div>
-      <h1>Painel do Operador</h1>
-      <p class="login-sub">Gerencie e revise os anúncios do catálogo.</p>
+      <a class="login-brand" href="https://pctelecom.com.br/" aria-label="Ir ao site da PC Telecom">
+        <span class="admin-brand-mark" aria-hidden="true">PC</span>
+        <span>PC Telecom</span>
+      </a>
+      <p class="login-kicker">PAINEL DO OPERADOR</p>
+      <h1>Negócios em ordem.</h1>
+      <p class="login-sub">Gerencie anúncios, empresas e conciliações em um só lugar.</p>
       <input id="login-password" type="password" placeholder="Senha do painel" autocomplete="current-password" required />
       <button type="submit" class="btn btn-primary btn-block">Entrar</button>
       <p id="login-error" class="login-error hidden"></p>
@@ -23,11 +28,14 @@
   <!-- App -->
   <div id="app" class="app hidden">
     <header class="admin-topbar">
-      <div class="admin-brand"><span>🏷️</span> Painel do Operador</div>
+      <a class="admin-brand" href="/" aria-label="Abrir catálogo PC Telecom">
+        <span class="admin-brand-mark" aria-hidden="true">PC</span>
+        <span class="admin-brand-copy"><strong>PC Telecom</strong><small>Painel do operador</small></span>
+      </a>
       <div class="admin-stats" id="stats"></div>
       <div class="admin-actions">
         <a href="/" target="_blank" class="btn btn-ghost">Ver catálogo ↗</a>
-        <button id="companies-btn" class="btn btn-ghost">🏢 Empresas</button>
+        <button id="companies-btn" class="btn btn-ghost">Empresas</button>
         <button id="new-btn" class="btn btn-primary">+ Novo anúncio</button>
         <button id="logout-btn" class="btn btn-ghost">Sair</button>
       </div>
@@ -44,7 +52,7 @@
       <button class="tab" data-status="published">Publicados</button>
       <button class="tab" data-status="rejected">Rejeitados</button>
       <button class="tab" data-status="">Todos</button>
-      <button class="tab tab-analytics" id="tab-analytics">📊 Analytics</button>
+      <button class="tab tab-analytics" id="tab-analytics">Analytics</button>
     </nav>
 
     <div class="filters-bar" id="ads-filters">
@@ -214,6 +222,6 @@
   <div id="toast" class="toast hidden"></div>
 
   <script src="/js/api.js"></script>
-  <script src="/js/admin.js"></script>
+  <script src="/js/admin.js?v=pc-20260811"></script>
 </body>
 </html>

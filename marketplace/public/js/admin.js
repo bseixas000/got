@@ -535,7 +535,7 @@
   });
 
   // ---- Analytics ----
-  const CHART_HUE = '#2563eb'; // série única, validado p/ contraste no fundo claro
+  const CHART_HUE = '#b85a43'; // argila PC Telecom, com contraste no fundo claro
   let lastAnalytics = null; // último resumo carregado (usado no export CSV)
 
   async function loadAnalytics() {
@@ -649,15 +649,15 @@
 
     let svg = `<svg viewBox="0 0 ${W} ${H}" width="100%" height="${H}" role="img" aria-label="${label}">`;
     for (const tval of yTicks) {
-      svg += `<line x1="${pad.left}" y1="${y(tval)}" x2="${W - pad.right}" y2="${y(tval)}" stroke="#e2e8f0" stroke-width="1"/>`;
-      svg += `<text x="${pad.left - 6}" y="${y(tval) + 4}" text-anchor="end" font-size="10" fill="#64748b">${tval}</text>`;
+      svg += `<line x1="${pad.left}" y1="${y(tval)}" x2="${W - pad.right}" y2="${y(tval)}" stroke="#193c3226" stroke-width="1"/>`;
+      svg += `<text x="${pad.left - 6}" y="${y(tval) + 4}" text-anchor="end" font-size="10" fill="#66736c">${tval}</text>`;
     }
     series.forEach((d, i) => {
       const x = pad.left + i * step + (step - barW) / 2;
       const path = bar(x, d.value);
       if (path) svg += `<path d="${path}" fill="${CHART_HUE}"/>`;
       if (i % every === 0) {
-        svg += `<text x="${pad.left + i * step + step / 2}" y="${H - 8}" text-anchor="middle" font-size="10" fill="#64748b">${fmtDay(d.day)}</text>`;
+        svg += `<text x="${pad.left + i * step + step / 2}" y="${H - 8}" text-anchor="middle" font-size="10" fill="#66736c">${fmtDay(d.day)}</text>`;
       }
       svg += `<rect class="hit" data-i="${i}" x="${pad.left + i * step}" y="${pad.top}" width="${step}" height="${ih}" fill="transparent"/>`;
     });
