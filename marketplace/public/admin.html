@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PC Telecom · Painel do Operador</title>
+  <meta name="theme-color" content="#f3ecdf" />
+  <link rel="icon" href="https://pctelecom.com.br/favicon-32x32.png" sizes="32x32" type="image/png" />
+  <link rel="stylesheet" href="/css/admin.css?v=pc-20260811" />
+</head>
+<body>
+  <!-- Login -->
+  <div id="login" class="login">
+    <form id="login-form" class="login-card">
+      <a class="login-brand" href="https://pctelecom.com.br/" aria-label="Ir ao site da PC Telecom">
+        <span class="admin-brand-mark" aria-hidden="true">PC</span>
+        <span>PC Telecom</span>
+      </a>
+      <p class="login-kicker">PAINEL DO OPERADOR</p>
+      <h1>Negócios em ordem.</h1>
+      <p class="login-sub">Gerencie anúncios, empresas e conciliações em um só lugar.</p>
+      <input id="login-password" type="password" placeholder="Senha do painel" autocomplete="current-password" required />
+      <button type="submit" class="btn btn-primary btn-block">Entrar</button>
+      <p id="login-error" class="login-error hidden"></p>
+    </form>
+  </div>
+
+  <!-- App -->
+  <div id="app" class="app hidden">
+    <header class="admin-topbar">
+      <a class="admin-brand" href="/" aria-label="Abrir catálogo PC Telecom">
+        <span class="admin-brand-mark" aria-hidden="true">PC</span>
+        <span class="admin-brand-copy"><strong>PC Telecom</strong><small>Painel do operador</small></span>
+      </a>
+      <div class="admin-stats" id="stats"></div>
+      <div class="admin-actions">
+        <a href="/" target="_blank" class="btn btn-ghost">Ver catálogo ↗</a>
+        <button id="companies-btn" class="btn btn-ghost">Empresas</button>
+        <button id="new-btn" class="btn btn-primary">+ Novo anúncio</button>
+        <button id="logout-btn" class="btn btn-ghost">Sair</button>
+      </div>
+    </header>
+
+    <nav class="module-nav">
+      <button class="module-tab active" data-module="ads">Anúncios</button>
+      <button class="module-tab" data-module="finance">Vendas e conciliação</button>
+      <button class="module-tab" data-module="reports">Fechamento mensal</button>
+    </nav>
+
+    <nav class="tabs" id="ads-nav">
+      <button class="tab active" data-status="backlog">Revisão <span class="tab-badge" id="badge-backlog">0</span></button>
+      <button class="tab" data-status="published">Publicados</button>
+      <button class="tab" data-status="rejected">Rejeitados</button>
+      <button class="tab" data-status="">Todos</button>
+      <button class="tab tab-analytics" id="tab-analytics">Analytics</button>
+    </nav>
+
+    <div class="filters-bar" id="ads-filters">
+      <input id="admin-search" class="admin-search" type="search" placeholder="Buscar (título, descrição, código NNB-…)" />
+      <select id="filter-category" class="filter-select"><option value="">Todas categorias</option></select>
+      <select id="filter-company" class="filter-select"><option value="">Todas empresas</option></select>
+      <select id="filter-sold" class="filter-select">
+        <option value="">Vendidos e não vendidos</option>
+        <option value="false">Só não vendidos</option>
+        <option value="true">Só vendidos</option>
+      </select>
+      <select id="filter-date" class="filter-select">
+        <option value="">Qualquer data</option>
+        <option value="1">Hoje</option>
+        <option value="7">Últimos 7 dias</option>
+        <option value="30">Últimos 30 dias</option>
+      </select>
+    </div>
+
+    <main class="admin-main" id="ads-section">
+      <div id="list" class="admin-rows"><!-- linhas --></div>
+      <div id="admin-empty" class="admin-empty hidden">Nenhum anúncio aqui.</div>
+
+      <!-- Área de analytics -->
+      <section id="analytics-section" class="analytics hidden" aria-label="Analytics">
+        <div class="analytics-toolbar">
+          <h2>Visão geral</h2>
+          <div class="analytics-actions">
+            <button id="csv-visits" class="btn btn-ghost btn-sm" title="Exportar a série diária de visitas">⬇ CSV visitas</button>
+            <button id="csv-ads" class="btn btn-ghost btn-sm" title="Exportar todos os anúncios com views/reservas">⬇ CSV anúncios</button>
+            <select id="analytics-days" class="filter-select" aria-label="Período">
+              <option value="7">Últimos 7 dias</option>
+              <option value="14">Últimos 14 dias</option>
+              <option value="30" selected>Últimos 30 dias</option>
+              <option value="90">Últimos 90 dias</option>
+            </select>
+          </div>
+        </div>
+        <div id="analytics-tiles" class="tiles"><!-- KPIs --></div>
+        <div class="chart-card">
+          <h3>Visitas por dia</h3>
+          <div id="analytics-chart" class="chart"><!-- SVG --></div>
+          <div id="chart-tooltip" class="chart-tooltip hidden"></div>
+        </div>
+        <div class="chart-card">
+          <h3>Anúncios mais vistos</h3>
+          <div id="analytics-top" class="top-ads"><!-- tabela --></div>
+        </div>
+      </section>
+    </main>
+
+    <main class="finance-main hidden" id="finance-section">
+      <section class="panel controls-row">
+        <label>Mês <input id="sales-month" type="month" /></label>
+        <label>Empresa <select id="sales-company"><option value="">Todas</option></select></label>
+        <label>Estado <select id="sales-state"><option value="">Todos</option><option value="pending">Pendente</option><option value="batched">Em conciliação</option><option value="paid">Pago</option></select></label>
+        <button id="sales-refresh" class="btn">Atualizar</button>
+      </section>
+      <section id="sales-summary" class="metric-grid"></section>
+      <section class="panel">
+        <div class="section-head"><div><h2>Itens vendidos</h2><p>Selecione itens pendentes da mesma empresa.</p></div><button id="prepare-btn" class="btn btn-primary" disabled>Preparar conciliação</button></div>
+        <div class="table-wrap"><table><thead><tr><th></th><th>Empresa</th><th>Item</th><th>Vendido em</th><th>Venda</th><th>Ajuste</th><th>Devido</th><th>Estado</th></tr></thead><tbody id="sales-body"></tbody></table></div>
+      </section>
+      <section class="panel">
+        <div class="section-head"><div><h2>Lotes de conciliação</h2><p>Prepare, confira e registre o pagamento.</p></div></div>
+        <div id="batches-list" class="batch-list"></div>
+      </section>
+    </main>
+
+    <main class="finance-main hidden" id="reports-section">
+      <section class="panel controls-row">
+        <label>Mês <input id="report-month" type="month" /></label>
+        <button id="report-refresh" class="btn">Visualizar</button>
+        <button id="report-generate" class="btn">Gerar/Recalcular</button>
+        <button id="report-close" class="btn btn-primary">Fechar mês</button>
+        <button id="report-export" class="btn">Exportar geral</button>
+        <button id="report-print" class="btn">Imprimir/PDF</button>
+      </section>
+      <div id="report-status" class="report-status"></div>
+      <section id="report-summary" class="metric-grid"></section>
+      <section class="panel">
+        <div class="section-head"><div><h2>Visão geral por empresa</h2><p>A soma das empresas confere com o total do fechamento.</p></div></div>
+        <div class="table-wrap"><table><thead><tr><th>Empresa</th><th>Itens</th><th>Bruto</th><th>Ajustes</th><th>Devido</th><th>Pendente</th><th>Em conciliação</th><th>Pago</th></tr></thead><tbody id="report-companies-body"></tbody></table></div>
+      </section>
+      <section class="panel">
+        <div class="section-head"><div><h2>Visão por empresa</h2><p>Demonstrativo item a item.</p></div><div class="inline-actions"><select id="report-company"></select><button id="report-company-export" class="btn">Exportar empresa</button></div></div>
+        <div class="table-wrap"><table><thead><tr><th>Item</th><th>Título</th><th>Vendido em</th><th>Venda</th><th>Ajuste</th><th>Devido</th><th>Estado</th></tr></thead><tbody id="report-items-body"></tbody></table></div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Modal: detalhe / edição do anúncio -->
+  <div id="detail-modal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-backdrop" data-close-detail></div>
+    <div class="modal-card modal-card--wide">
+      <button class="modal-close" data-close-detail aria-label="Fechar">&times;</button>
+      <div id="detail-body"><!-- editor --></div>
+    </div>
+  </div>
+
+  <!-- Modal: novo anuncio -->
+  <div id="new-modal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-backdrop" data-close></div>
+    <div class="modal-card">
+      <button class="modal-close" data-close aria-label="Fechar">&times;</button>
+      <h2>Novo anúncio</h2>
+      <form id="new-form" class="form">
+        <label>Título<input name="title" required placeholder="Ex: iPhone 13 128GB" /></label>
+        <div class="form-row">
+          <label>Preço (R$)<input name="price" type="number" step="0.01" min="0" placeholder="999.90" /></label>
+          <label>Categoria<input name="category" placeholder="Ex: Eletrônicos" /></label>
+        </div>
+        <label>Empresa
+          <select name="companyCode" id="new-company">
+            <option value="">— sem empresa —</option>
+          </select>
+        </label>
+        <label>Descrição<textarea name="description" rows="4" placeholder="Detalhes do produto..."></textarea></label>
+        <label>Contato<input name="contact" placeholder="Telefone/WhatsApp ou e-mail" /></label>
+        <label class="file-drop">
+          <input name="images" type="file" accept="image/*" multiple />
+          <span>📷 Selecionar imagens (até 12)</span>
+        </label>
+        <div id="new-preview" class="preview-row"></div>
+        <div class="form-actions">
+          <label class="check"><input type="checkbox" name="publish" /> Publicar direto no catálogo</label>
+          <button type="submit" class="btn btn-primary">Criar anúncio</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: gestão de empresas -->
+  <div id="companies-modal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-backdrop" data-close-companies></div>
+    <div class="modal-card">
+      <button class="modal-close" data-close-companies aria-label="Fechar">&times;</button>
+      <h2>🏢 Empresas</h2>
+      <p class="companies-hint">Código interno de 3 dígitos que agrupa os anúncios por fornecedor. Nunca aparece no catálogo público.</p>
+      <div id="companies-list" class="companies-list"><!-- linhas --></div>
+      <form id="company-form" class="form company-form">
+        <div class="form-row form-row--company">
+          <label>Código<input name="code" placeholder="002" maxlength="3" inputmode="numeric" pattern="\d{3}" required /></label>
+          <label>Nome<input name="name" placeholder="Nome do fornecedor" required /></label>
+        </div>
+        <button type="submit" class="btn btn-primary">Adicionar empresa</button>
+      </form>
+    </div>
+  </div>
+
+  <div id="sell-modal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-backdrop" data-close-sell></div>
+    <div class="modal-card">
+      <button class="modal-close" data-close-sell aria-label="Fechar">&times;</button>
+      <h2>Confirmar venda</h2>
+      <p id="sell-description" class="modal-copy"></p>
+      <form id="sell-form" class="form">
+        <input type="hidden" name="adId" />
+        <label>Valor real da venda (R$)<input name="saleAmount" type="number" min="0" step="0.01" required /></label>
+        <label>Ajuste (R$)<input name="adjustment" type="number" step="0.01" value="0" /></label>
+        <label>Justificativa do ajuste<input name="adjustmentReason" placeholder="Obrigatória quando houver ajuste" /></label>
+        <button class="btn btn-approve" type="submit">Confirmar venda</button>
+      </form>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+
+  <script src="/js/api.js"></script>
+  <script src="/js/admin.js?v=pc-20260811"></script>
+</body>
+</html>

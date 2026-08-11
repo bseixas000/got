@@ -1,0 +1,8 @@
+node_modules/
+.env
+# Dados de runtime (banco JSON e imagens enviadas) nao vao para o git
+data/db.json
+data/uploads/*
+!data/uploads/.gitkeep
+*.log
+.DS_Store
