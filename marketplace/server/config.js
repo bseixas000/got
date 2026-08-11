@@ -38,10 +38,12 @@ export const config = {
   currency: process.env.CURRENCY || 'BRL',
   locale: process.env.LOCALE || 'pt-BR',
 
-  pix: {
-    // Telefone deve permanecer no formato E.164 para gerar um BR Code valido.
-    key: process.env.PIX_KEY || '+5541999401607',
-  },
+  // Janela de reserva (horas) antes da liberacao automatica.
+  reserveHours: Math.max(1, Number(process.env.RESERVE_HOURS) || 8),
+
+  // Empresa (agrupador interno) atribuida a anuncios vindos de bot/e-mail.
+  // Vazio = anuncios de ingestao entram sem empresa; o operador ajusta na revisao.
+  defaultCompanyCode: (process.env.DEFAULT_COMPANY_CODE || '').trim(),
 
   dataDir: DATA_DIR,
   dbFile: path.join(DATA_DIR, 'db.json'),
@@ -101,6 +103,40 @@ export const config = {
     appName: process.env.OPENROUTER_APP_NAME || 'Marketplace de Anuncios',
     get enabled() {
       return Boolean(this.apiKey);
+    },
+  },
+
+  // Analytics: os dados primarios (visitas/sessoes/visualizacoes) sao coletados
+  // pelo proprio app. Opcionalmente, um ID do Google Analytics 4 (G-XXXX) faz o
+  // catalogo injetar o gtag — os relatorios do GA ficam no painel do Google.
+  analytics: {
+    gaId: process.env.GA_MEASUREMENT_ID || '',
+  },
+
+  // Pix estatico (BR Code) para o botao Reservar. Parametrizado por ambiente.
+  pix: {
+    key: process.env.PIX_KEY || '+5541999401607',
+    merchantName: process.env.PIX_MERCHANT_NAME || '',
+    merchantCity: process.env.PIX_MERCHANT_CITY || '',
+    description: process.env.PIX_DESCRIPTION || '',
+    get enabled() {
+      return Boolean(this.key && this.merchantName && this.merchantCity);
+    },
+  },
+
+  // Envio de e-mail (SMTP) para mandar o QR/copia-e-cola ao comprador.
+  // SMTP_USER/PASSWORD caem para as credenciais do IMAP se vazias.
+  smtp: {
+    host: process.env.SMTP_HOST || 'smtp.gmail.com',
+    port: Number(process.env.SMTP_PORT) || 465,
+    user: process.env.SMTP_USER || process.env.IMAP_USER || '',
+    password: process.env.SMTP_PASSWORD || process.env.IMAP_PASSWORD || '',
+    from: process.env.MAIL_FROM || process.env.SMTP_USER || process.env.IMAP_USER || '',
+    get secure() {
+      return this.port === 465;
+    },
+    get enabled() {
+      return Boolean(this.user && this.password);
     },
   },
 };

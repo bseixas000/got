@@ -46,3 +46,8 @@ export function requireAdmin(req, res, next) {
   if (m && valid(m[1])) return next();
   return res.status(401).json({ error: 'Nao autorizado. Faca login novamente.' });
 }
+
+// Verificacao avulsa (ex.: excluir visitas do operador das metricas).
+export function isValidToken(token) {
+  return valid(token);
+}

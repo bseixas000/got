@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Painel do Operador — Anúncios</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><text y='14' font-size='14'>🏷️</text></svg>" />
   <link rel="stylesheet" href="/css/admin.css" />
 </head>
 <body>
@@ -26,7 +27,7 @@
       <div class="admin-stats" id="stats"></div>
       <div class="admin-actions">
         <a href="/" target="_blank" class="btn btn-ghost">Ver catálogo ↗</a>
-        <button id="companies-btn" class="btn btn-ghost">Empresas</button>
+        <button id="companies-btn" class="btn btn-ghost">🏢 Empresas</button>
         <button id="new-btn" class="btn btn-primary">+ Novo anúncio</button>
         <button id="logout-btn" class="btn btn-ghost">Sair</button>
       </div>
@@ -42,14 +43,57 @@
       <button class="tab active" data-status="backlog">Revisão <span class="tab-badge" id="badge-backlog">0</span></button>
       <button class="tab" data-status="published">Publicados</button>
       <button class="tab" data-status="rejected">Rejeitados</button>
-      <button class="tab" data-status="sold">Vendidos</button>
       <button class="tab" data-status="">Todos</button>
-      <input id="admin-search" class="admin-search" type="search" placeholder="Buscar..." />
+      <button class="tab tab-analytics" id="tab-analytics">📊 Analytics</button>
     </nav>
 
+    <div class="filters-bar" id="ads-filters">
+      <input id="admin-search" class="admin-search" type="search" placeholder="Buscar (título, descrição, código NNB-…)" />
+      <select id="filter-category" class="filter-select"><option value="">Todas categorias</option></select>
+      <select id="filter-company" class="filter-select"><option value="">Todas empresas</option></select>
+      <select id="filter-sold" class="filter-select">
+        <option value="">Vendidos e não vendidos</option>
+        <option value="false">Só não vendidos</option>
+        <option value="true">Só vendidos</option>
+      </select>
+      <select id="filter-date" class="filter-select">
+        <option value="">Qualquer data</option>
+        <option value="1">Hoje</option>
+        <option value="7">Últimos 7 dias</option>
+        <option value="30">Últimos 30 dias</option>
+      </select>
+    </div>
+
     <main class="admin-main" id="ads-section">
-      <div id="list" class="admin-list"><!-- cards --></div>
+      <div id="list" class="admin-rows"><!-- linhas --></div>
       <div id="admin-empty" class="admin-empty hidden">Nenhum anúncio aqui.</div>
+
+      <!-- Área de analytics -->
+      <section id="analytics-section" class="analytics hidden" aria-label="Analytics">
+        <div class="analytics-toolbar">
+          <h2>Visão geral</h2>
+          <div class="analytics-actions">
+            <button id="csv-visits" class="btn btn-ghost btn-sm" title="Exportar a série diária de visitas">⬇ CSV visitas</button>
+            <button id="csv-ads" class="btn btn-ghost btn-sm" title="Exportar todos os anúncios com views/reservas">⬇ CSV anúncios</button>
+            <select id="analytics-days" class="filter-select" aria-label="Período">
+              <option value="7">Últimos 7 dias</option>
+              <option value="14">Últimos 14 dias</option>
+              <option value="30" selected>Últimos 30 dias</option>
+              <option value="90">Últimos 90 dias</option>
+            </select>
+          </div>
+        </div>
+        <div id="analytics-tiles" class="tiles"><!-- KPIs --></div>
+        <div class="chart-card">
+          <h3>Visitas por dia</h3>
+          <div id="analytics-chart" class="chart"><!-- SVG --></div>
+          <div id="chart-tooltip" class="chart-tooltip hidden"></div>
+        </div>
+        <div class="chart-card">
+          <h3>Anúncios mais vistos</h3>
+          <div id="analytics-top" class="top-ads"><!-- tabela --></div>
+        </div>
+      </section>
     </main>
 
     <main class="finance-main hidden" id="finance-section">
@@ -92,6 +136,15 @@
     </main>
   </div>
 
+  <!-- Modal: detalhe / edição do anúncio -->
+  <div id="detail-modal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-backdrop" data-close-detail></div>
+    <div class="modal-card modal-card--wide">
+      <button class="modal-close" data-close-detail aria-label="Fechar">&times;</button>
+      <div id="detail-body"><!-- editor --></div>
+    </div>
+  </div>
+
   <!-- Modal: novo anuncio -->
   <div id="new-modal" class="modal hidden" role="dialog" aria-modal="true">
     <div class="modal-backdrop" data-close></div>
@@ -104,7 +157,11 @@
           <label>Preço (R$)<input name="price" type="number" step="0.01" min="0" placeholder="999.90" /></label>
           <label>Categoria<input name="category" placeholder="Ex: Eletrônicos" /></label>
         </div>
-        <label>Empresa<select name="companyCode" id="new-company"><option value="">— sem empresa —</option></select></label>
+        <label>Empresa
+          <select name="companyCode" id="new-company">
+            <option value="">— sem empresa —</option>
+          </select>
+        </label>
         <label>Descrição<textarea name="description" rows="4" placeholder="Detalhes do produto..."></textarea></label>
         <label>Contato<input name="contact" placeholder="Telefone/WhatsApp ou e-mail" /></label>
         <label class="file-drop">
@@ -120,24 +177,28 @@
     </div>
   </div>
 
+  <!-- Modal: gestão de empresas -->
   <div id="companies-modal" class="modal hidden" role="dialog" aria-modal="true">
-    <div class="modal-backdrop" data-close></div>
+    <div class="modal-backdrop" data-close-companies></div>
     <div class="modal-card">
-      <button class="modal-close" data-close aria-label="Fechar">&times;</button>
-      <h2>Empresas</h2>
-      <div id="companies-list" class="company-list"></div>
-      <form id="company-form" class="form compact-form">
-        <div class="form-row"><label>Código<input name="code" inputmode="numeric" maxlength="3" pattern="\d{3}" required placeholder="002" /></label><label>Nome<input name="name" required placeholder="Nome da empresa" /></label></div>
-        <label>Observações<input name="notes" /></label>
-        <button class="btn btn-primary" type="submit">Adicionar empresa</button>
+      <button class="modal-close" data-close-companies aria-label="Fechar">&times;</button>
+      <h2>🏢 Empresas</h2>
+      <p class="companies-hint">Código interno de 3 dígitos que agrupa os anúncios por fornecedor. Nunca aparece no catálogo público.</p>
+      <div id="companies-list" class="companies-list"><!-- linhas --></div>
+      <form id="company-form" class="form company-form">
+        <div class="form-row form-row--company">
+          <label>Código<input name="code" placeholder="002" maxlength="3" inputmode="numeric" pattern="\d{3}" required /></label>
+          <label>Nome<input name="name" placeholder="Nome do fornecedor" required /></label>
+        </div>
+        <button type="submit" class="btn btn-primary">Adicionar empresa</button>
       </form>
     </div>
   </div>
 
   <div id="sell-modal" class="modal hidden" role="dialog" aria-modal="true">
-    <div class="modal-backdrop" data-close></div>
+    <div class="modal-backdrop" data-close-sell></div>
     <div class="modal-card">
-      <button class="modal-close" data-close aria-label="Fechar">&times;</button>
+      <button class="modal-close" data-close-sell aria-label="Fechar">&times;</button>
       <h2>Confirmar venda</h2>
       <p id="sell-description" class="modal-copy"></p>
       <form id="sell-form" class="form">

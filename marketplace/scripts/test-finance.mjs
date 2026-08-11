@@ -10,7 +10,8 @@ assert.match(ad.ref, /^NNB-\d{6}$/);
 
 const sale = db.confirmSale(ad.id, { saleAmountCents: 145000, adjustmentCents: -5000, adjustmentReason: 'Desconto comercial' });
 assert.equal(sale.payableAmountCents, 140000);
-assert.equal(db.getAd(ad.id).status, 'sold');
+assert.equal(db.getAd(ad.id).status, 'published');
+assert.ok(db.getAd(ad.id).soldAt);
 
 let ledger = db.listSales({ company: '002' });
 assert.equal(ledger.summary.itemCount, 1);

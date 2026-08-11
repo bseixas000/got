@@ -72,8 +72,33 @@ Siga os documentos nesta ordem:
    registrar o webhook do Telegram e o Vercel Cron.
 4. **[`04-checklist.md`](./04-checklist.md)** — testes de fumaça e verificação final.
 
+### Funcionalidades de negócio (já implementadas no código)
+Estas specs documentam recursos que **já estão no código**. Para um banco que **já existe**,
+rode as migrações em `migrations/` no SQL Editor do Supabase:
+
+- **[`06-data-e-codigo-spec.md`](./06-data-e-codigo-spec.md)** — código `NNB-000001` + data de
+  publicação. Migração: `migrations/06-codigo-e-venda.sql`.
+- **[`05-reserva-pix-spec.md`](./05-reserva-pix-spec.md)** — botão Reservar com Pix (8h) +
+  e-mail. Migração: `migrations/05-reservas.sql`. Novas variáveis: `PIX_*`, `RESERVE_HOURS`,
+  `SMTP_*` (ver `.env.vercel.example`). Deps novas: `qrcode`, `nodemailer` (já no package.json).
+- **[`07-painel-gestao-spec.md`](./07-painel-gestao-spec.md)** — painel em lista com filtros,
+  vendidos/não vendidos, dias em catálogo e nº de reservas. Sem migração própria (usa 05 e 06).
+- **[`08-telegram-completo-spec.md`](./08-telegram-completo-spec.md)** — o bot do Telegram só
+  cria o anúncio quando estiver completo (foto + título + preço + descrição); até lá acumula
+  num rascunho por chat. Migração: `migrations/08-telegram-drafts.sql`.
+- **[`09-analytics-spec.md`](./09-analytics-spec.md)** — contador de visualizações por anúncio
+  e aba 📊 Analytics no painel (visitas, sessões, visitantes, gráfico diário, top anúncios),
+  com Google Analytics 4 opcional via `GA_MEASUREMENT_ID`. Migração:
+  `migrations/09-analytics.sql`.
+- **[`11-empresa-spec.md`](./11-empresa-spec.md)** — código de empresa (agrupador interno,
+  admin-only): `002·NNB-000021` no painel, filtro e CSV; nunca aparece no catálogo público.
+  Migração: `migrations/11-empresas.sql`. Env opcional: `DEFAULT_COMPANY_CODE`.
+- **Financeiro e fechamento mensal** — razão de vendas, conciliações e relatórios gerais
+  e por empresa. Migração: `migrations/12-financeiro.sql` (executar depois da 11).
+
 Arquivos de apoio prontos para copiar:
-- [`schema.sql`](./schema.sql) — estrutura do banco (roda no SQL Editor do Supabase).
+- [`schema.sql`](./schema.sql) — estrutura base do banco. Depois, execute as migrações
+  numeradas em `migrations/`, incluindo `12-financeiro.sql`.
 - [`vercel.json`](./vercel.json) — rotas e cron do Vercel.
 - [`.env.vercel.example`](./.env.vercel.example) — lista de variáveis de ambiente.
 

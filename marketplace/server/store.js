@@ -15,11 +15,36 @@ export const deleteAd = impl.deleteAd;
 export const addImages = impl.addImages;
 export const stats = impl.stats;
 export const categories = impl.categories;
+
+// Reservas
+export const createReservation = impl.createReservation;
+export const getReservation = impl.getReservation;
+export const listReservations = impl.listReservations;
+export const updateReservation = impl.updateReservation;
+export const activeReservation = impl.activeReservation;
+export const releaseExpiredReservations = impl.releaseExpiredReservations;
+
+// Rascunhos do Telegram
+export const getTgDraft = impl.getTgDraft;
+export const saveTgDraft = impl.saveTgDraft;
+export const deleteTgDraft = impl.deleteTgDraft;
+
+// Analytics
+export const incrementAdViews = impl.incrementAdViews;
+export const trackEvent = impl.trackEvent;
+export const analyticsSummary = impl.analyticsSummary;
+export const adViewsSeries = impl.adViewsSeries;
+
+// Empresas (agrupador interno)
 export const listCompanies = impl.listCompanies;
+export const getCompany = impl.getCompany;
 export const createCompany = impl.createCompany;
 export const updateCompany = impl.updateCompany;
 export const deleteCompany = impl.deleteCompany;
+
+// Financeiro
 export const confirmSale = impl.confirmSale;
+export const hasFinancialSale = impl.hasFinancialSale;
 export const listSales = impl.listSales;
 export const createReconciliation = impl.createReconciliation;
 export const listReconciliations = impl.listReconciliations;

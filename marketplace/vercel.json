@@ -10,6 +10,7 @@
     "api/index.js": { "maxDuration": 30 }
   },
   "crons": [
-    { "path": "/api/cron/email-poll", "schedule": "*/5 * * * *" }
+    { "path": "/api/cron/email-poll", "schedule": "0 6 * * *" },
+    { "path": "/api/cron/release-reservations", "schedule": "0 7 * * *" }
   ]
 }
