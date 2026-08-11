@@ -97,6 +97,7 @@ Configuradas no **Vercel → Settings → Environment Variables** (ver `.env.ver
 | `CRON_SECRET` | — | Protege o endpoint de cron (o Vercel envia no header) |
 | `WHATSAPP_*` | — | API oficial da Meta (opcional) |
 | `PUBLIC_URL` | — | URL final do app (ex.: `https://meu-app.vercel.app`) |
+| `PIX_KEY` | ✅ | Chave Pix dos lotes de conciliação (`+5541999401607`). |
 
 ---
 

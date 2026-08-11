@@ -8,7 +8,9 @@
     "start": "node server/index.js",
     "dev": "node --watch server/index.js",
     "seed": "node scripts/seed.js",
-    "check": "node --check server/index.js"
+    "check": "node --check server/index.js && node --check server/db.js && node --check server/db.supabase.js && node --check server/routes/admin.js && node --check public/js/admin.js",
+    "test:finance": "node scripts/test-finance.mjs",
+    "test:api": "node scripts/test-api.mjs"
   },
   "engines": {
     "node": ">=20"

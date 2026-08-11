@@ -7,6 +7,7 @@ dotenv.config();
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..');
+const DATA_DIR = process.env.DATA_DIR ? path.resolve(process.env.DATA_DIR) : path.join(ROOT, 'data');
 
 const bool = (v, def = false) => {
   if (v === undefined || v === '') return def;
@@ -37,9 +38,14 @@ export const config = {
   currency: process.env.CURRENCY || 'BRL',
   locale: process.env.LOCALE || 'pt-BR',
 
-  dataDir: path.join(ROOT, 'data'),
-  dbFile: path.join(ROOT, 'data', 'db.json'),
-  uploadsDir: path.join(ROOT, 'data', 'uploads'),
+  pix: {
+    // Telefone deve permanecer no formato E.164 para gerar um BR Code valido.
+    key: process.env.PIX_KEY || '+5541999401607',
+  },
+
+  dataDir: DATA_DIR,
+  dbFile: path.join(DATA_DIR, 'db.json'),
+  uploadsDir: path.join(DATA_DIR, 'uploads'),
   publicDir: path.join(ROOT, 'public'),
 
   // Supabase (Postgres + Storage). Ativo apenas quando url + service key existem.

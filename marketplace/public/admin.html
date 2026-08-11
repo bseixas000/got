@@ -26,22 +26,69 @@
       <div class="admin-stats" id="stats"></div>
       <div class="admin-actions">
         <a href="/" target="_blank" class="btn btn-ghost">Ver catálogo ↗</a>
+        <button id="companies-btn" class="btn btn-ghost">Empresas</button>
         <button id="new-btn" class="btn btn-primary">+ Novo anúncio</button>
         <button id="logout-btn" class="btn btn-ghost">Sair</button>
       </div>
     </header>
 
-    <nav class="tabs">
+    <nav class="module-nav">
+      <button class="module-tab active" data-module="ads">Anúncios</button>
+      <button class="module-tab" data-module="finance">Vendas e conciliação</button>
+      <button class="module-tab" data-module="reports">Fechamento mensal</button>
+    </nav>
+
+    <nav class="tabs" id="ads-nav">
       <button class="tab active" data-status="backlog">Revisão <span class="tab-badge" id="badge-backlog">0</span></button>
       <button class="tab" data-status="published">Publicados</button>
       <button class="tab" data-status="rejected">Rejeitados</button>
+      <button class="tab" data-status="sold">Vendidos</button>
       <button class="tab" data-status="">Todos</button>
       <input id="admin-search" class="admin-search" type="search" placeholder="Buscar..." />
     </nav>
 
-    <main class="admin-main">
+    <main class="admin-main" id="ads-section">
       <div id="list" class="admin-list"><!-- cards --></div>
       <div id="admin-empty" class="admin-empty hidden">Nenhum anúncio aqui.</div>
+    </main>
+
+    <main class="finance-main hidden" id="finance-section">
+      <section class="panel controls-row">
+        <label>Mês <input id="sales-month" type="month" /></label>
+        <label>Empresa <select id="sales-company"><option value="">Todas</option></select></label>
+        <label>Estado <select id="sales-state"><option value="">Todos</option><option value="pending">Pendente</option><option value="batched">Em conciliação</option><option value="paid">Pago</option></select></label>
+        <button id="sales-refresh" class="btn">Atualizar</button>
+      </section>
+      <section id="sales-summary" class="metric-grid"></section>
+      <section class="panel">
+        <div class="section-head"><div><h2>Itens vendidos</h2><p>Selecione itens pendentes da mesma empresa.</p></div><button id="prepare-btn" class="btn btn-primary" disabled>Preparar conciliação</button></div>
+        <div class="table-wrap"><table><thead><tr><th></th><th>Empresa</th><th>Item</th><th>Vendido em</th><th>Venda</th><th>Ajuste</th><th>Devido</th><th>Estado</th></tr></thead><tbody id="sales-body"></tbody></table></div>
+      </section>
+      <section class="panel">
+        <div class="section-head"><div><h2>Lotes de conciliação</h2><p>Prepare, confira e registre o pagamento.</p></div></div>
+        <div id="batches-list" class="batch-list"></div>
+      </section>
+    </main>
+
+    <main class="finance-main hidden" id="reports-section">
+      <section class="panel controls-row">
+        <label>Mês <input id="report-month" type="month" /></label>
+        <button id="report-refresh" class="btn">Visualizar</button>
+        <button id="report-generate" class="btn">Gerar/Recalcular</button>
+        <button id="report-close" class="btn btn-primary">Fechar mês</button>
+        <button id="report-export" class="btn">Exportar geral</button>
+        <button id="report-print" class="btn">Imprimir/PDF</button>
+      </section>
+      <div id="report-status" class="report-status"></div>
+      <section id="report-summary" class="metric-grid"></section>
+      <section class="panel">
+        <div class="section-head"><div><h2>Visão geral por empresa</h2><p>A soma das empresas confere com o total do fechamento.</p></div></div>
+        <div class="table-wrap"><table><thead><tr><th>Empresa</th><th>Itens</th><th>Bruto</th><th>Ajustes</th><th>Devido</th><th>Pendente</th><th>Em conciliação</th><th>Pago</th></tr></thead><tbody id="report-companies-body"></tbody></table></div>
+      </section>
+      <section class="panel">
+        <div class="section-head"><div><h2>Visão por empresa</h2><p>Demonstrativo item a item.</p></div><div class="inline-actions"><select id="report-company"></select><button id="report-company-export" class="btn">Exportar empresa</button></div></div>
+        <div class="table-wrap"><table><thead><tr><th>Item</th><th>Título</th><th>Vendido em</th><th>Venda</th><th>Ajuste</th><th>Devido</th><th>Estado</th></tr></thead><tbody id="report-items-body"></tbody></table></div>
+      </section>
     </main>
   </div>
 
@@ -57,6 +104,7 @@
           <label>Preço (R$)<input name="price" type="number" step="0.01" min="0" placeholder="999.90" /></label>
           <label>Categoria<input name="category" placeholder="Ex: Eletrônicos" /></label>
         </div>
+        <label>Empresa<select name="companyCode" id="new-company"><option value="">— sem empresa —</option></select></label>
         <label>Descrição<textarea name="description" rows="4" placeholder="Detalhes do produto..."></textarea></label>
         <label>Contato<input name="contact" placeholder="Telefone/WhatsApp ou e-mail" /></label>
         <label class="file-drop">
@@ -68,6 +116,36 @@
           <label class="check"><input type="checkbox" name="publish" /> Publicar direto no catálogo</label>
           <button type="submit" class="btn btn-primary">Criar anúncio</button>
         </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="companies-modal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-backdrop" data-close></div>
+    <div class="modal-card">
+      <button class="modal-close" data-close aria-label="Fechar">&times;</button>
+      <h2>Empresas</h2>
+      <div id="companies-list" class="company-list"></div>
+      <form id="company-form" class="form compact-form">
+        <div class="form-row"><label>Código<input name="code" inputmode="numeric" maxlength="3" pattern="\d{3}" required placeholder="002" /></label><label>Nome<input name="name" required placeholder="Nome da empresa" /></label></div>
+        <label>Observações<input name="notes" /></label>
+        <button class="btn btn-primary" type="submit">Adicionar empresa</button>
+      </form>
+    </div>
+  </div>
+
+  <div id="sell-modal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-backdrop" data-close></div>
+    <div class="modal-card">
+      <button class="modal-close" data-close aria-label="Fechar">&times;</button>
+      <h2>Confirmar venda</h2>
+      <p id="sell-description" class="modal-copy"></p>
+      <form id="sell-form" class="form">
+        <input type="hidden" name="adId" />
+        <label>Valor real da venda (R$)<input name="saleAmount" type="number" min="0" step="0.01" required /></label>
+        <label>Ajuste (R$)<input name="adjustment" type="number" step="0.01" value="0" /></label>
+        <label>Justificativa do ajuste<input name="adjustmentReason" placeholder="Obrigatória quando houver ajuste" /></label>
+        <button class="btn btn-approve" type="submit">Confirmar venda</button>
       </form>
     </div>
   </div>

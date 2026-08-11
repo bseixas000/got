@@ -85,6 +85,23 @@ button, input, textarea, select { font-family: inherit; font-size: 14px; }
 .stat b { color: var(--text); font-size: 15px; }
 .admin-actions { display: flex; gap: 8px; }
 
+.module-nav {
+  display: flex;
+  gap: 8px;
+  padding: 12px 20px 0;
+  background: var(--surface);
+}
+.module-tab {
+  border: 0;
+  border-bottom: 3px solid transparent;
+  background: transparent;
+  padding: 10px 14px;
+  color: var(--muted);
+  cursor: pointer;
+  font-weight: 650;
+}
+.module-tab.active { color: var(--primary); border-color: var(--primary); }
+
 /* Tabs */
 .tabs {
   display: flex;
@@ -143,6 +160,7 @@ button, input, textarea, select { font-family: inherit; font-size: 14px; }
 .status-published { background: #d1fae5; color: #065f46; }
 .status-rejected { background: #fee2e2; color: #991b1b; }
 .status-archived { background: #e5e7eb; color: #374151; }
+.status-sold { background: #e0e7ff; color: #3730a3; }
 .ad-date { color: var(--muted); font-size: 12px; margin-left: auto; }
 
 .ad-images { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
@@ -179,7 +197,7 @@ button, input, textarea, select { font-family: inherit; font-size: 14px; }
 
 .ad-fields { display: flex; flex-direction: column; gap: 10px; margin-bottom: 14px; }
 .fld { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); font-weight: 600; }
-.fld input, .fld textarea {
+.fld input, .fld textarea, .fld select {
   padding: 8px 10px;
   border: 1px solid var(--border);
   border-radius: 8px;
@@ -209,7 +227,7 @@ button, input, textarea, select { font-family: inherit; font-size: 14px; }
 .modal-close { position: absolute; top: 12px; right: 14px; border: none; background: none; font-size: 26px; cursor: pointer; color: var(--muted); }
 .form { display: flex; flex-direction: column; gap: 12px; }
 .form label { display: flex; flex-direction: column; gap: 5px; font-size: 13px; font-weight: 600; color: var(--muted); }
-.form input, .form textarea { padding: 9px 12px; border: 1px solid var(--border); border-radius: 8px; color: var(--text); font-weight: 400; }
+.form input, .form textarea, .form select { padding: 9px 12px; border: 1px solid var(--border); border-radius: 8px; color: var(--text); font-weight: 400; }
 .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .file-drop {
   border: 2px dashed var(--border);
@@ -225,6 +243,49 @@ button, input, textarea, select { font-family: inherit; font-size: 14px; }
 .preview-row img { width: 70px; height: 70px; object-fit: cover; border-radius: 8px; }
 .form-actions { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .check { flex-direction: row !important; align-items: center; gap: 6px; font-weight: 400 !important; }
+
+/* Financeiro */
+.finance-main { max-width: 1240px; margin: 0 auto; padding: 20px; display: flex; flex-direction: column; gap: 16px; }
+.panel { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 18px; box-shadow: var(--shadow); }
+.controls-row { display: flex; align-items: end; gap: 12px; flex-wrap: wrap; }
+.controls-row label { display: flex; flex-direction: column; gap: 5px; color: var(--muted); font-size: 12px; font-weight: 600; }
+.controls-row input, .controls-row select, .inline-actions select { min-height: 36px; padding: 7px 10px; border: 1px solid var(--border); border-radius: 8px; background: #fff; }
+.metric-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; }
+.metric { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 15px; box-shadow: var(--shadow); }
+.metric span { display: block; color: var(--muted); font-size: 12px; margin-bottom: 6px; }
+.metric strong { display: block; font-size: 20px; }
+.section-head { display: flex; justify-content: space-between; align-items: center; gap: 16px; margin-bottom: 14px; }
+.section-head h2 { margin: 0 0 4px; font-size: 18px; }
+.section-head p { margin: 0; color: var(--muted); font-size: 13px; }
+.table-wrap { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+th, td { text-align: left; padding: 11px 9px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+th { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .03em; }
+td.num, th.num { text-align: right; }
+.state-pill { display: inline-block; border-radius: 999px; padding: 3px 8px; font-size: 11px; font-weight: 650; background: #f1f5f9; }
+.state-pending { background: #fef3c7; color: #92400e; }
+.state-batched, .state-ready { background: #dbeafe; color: #1e40af; }
+.state-paid { background: #d1fae5; color: #065f46; }
+.state-cancelled { background: #fee2e2; color: #991b1b; }
+.batch-list { display: grid; gap: 10px; }
+.batch { border: 1px solid var(--border); border-radius: 9px; padding: 13px; display: flex; justify-content: space-between; align-items: center; gap: 14px; flex-wrap: wrap; }
+.batch-title { font-weight: 700; margin-bottom: 4px; }
+.batch-meta { color: var(--muted); font-size: 12px; }
+.batch-actions, .inline-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.company-list { display: grid; gap: 8px; margin-bottom: 18px; }
+.company-row { border: 1px solid var(--border); border-radius: 8px; padding: 10px; display: flex; align-items: center; gap: 10px; }
+.company-row strong { min-width: 38px; }
+.company-row input { min-width: 0; flex: 1; padding: 7px 9px; border: 1px solid var(--border); border-radius: 7px; }
+.compact-form { border-top: 1px solid var(--border); padding-top: 16px; }
+.modal-copy { color: var(--muted); font-size: 14px; }
+.report-status { padding: 10px 14px; border-radius: 8px; background: #e0f2fe; color: #075985; font-size: 13px; }
+
+@media print {
+  .admin-topbar, .module-nav, .tabs, .controls-row, #report-status, #ads-section, #finance-section, .inline-actions { display: none !important; }
+  #app, #reports-section { display: block !important; }
+  #reports-section { max-width: none; padding: 0; }
+  .panel, .metric { box-shadow: none; break-inside: avoid; }
+}
 
 /* Toast */
 .toast {
@@ -246,4 +307,10 @@ button, input, textarea, select { font-family: inherit; font-size: 14px; }
 @media (max-width: 560px) {
   .fld-row, .form-row { grid-template-columns: 1fr; }
   .admin-stats { display: none; }
+  .admin-topbar { position: static; }
+  .module-nav { overflow-x: auto; padding-left: 10px; }
+  .module-tab { white-space: nowrap; }
+  .tabs { top: 0; }
+  .finance-main { padding: 12px; }
+  .section-head { align-items: flex-start; flex-direction: column; }
 }

@@ -24,8 +24,30 @@ async function persistUploads(files = []) {
 
 // Converte anuncio completo (inclui campos internos) para o admin.
 function adminView(ad) {
-  return { ...publicView(ad), status: ad.status, source: ad.source, sourceMeta: ad.sourceMeta, updatedAt: ad.updatedAt };
+  return {
+    ...publicView(ad),
+    ref: ad.ref,
+    companyCode: ad.companyCode || null,
+    soldAt: ad.soldAt || null,
+    status: ad.status,
+    source: ad.source,
+    sourceMeta: ad.sourceMeta,
+    updatedAt: ad.updatedAt,
+  };
 }
+
+const money = (cents) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(Number(cents || 0) / 100);
+const csvCell = (value) => {
+  let text = String(value ?? '');
+  if (/^[=+\-@]/.test(text)) text = `'${text}`;
+  return `"${text.replace(/"/g, '""')}"`;
+};
+const sendCsv = (res, filename, rows) => {
+  const body = '\ufeff' + rows.map((row) => row.map(csvCell).join(';')).join('\r\n');
+  res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+  res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+  res.send(body);
+};
 
 // ---- Login / logout ------------------------------------------------------
 router.post('/login', (req, res) => {
@@ -54,8 +76,8 @@ router.get('/stats', async (_req, res, next) => {
 
 router.get('/ads', async (req, res, next) => {
   try {
-    const { status, search, source, sort } = req.query;
-    const ads = await store.listAds({ status: status || undefined, search, source, sort });
+    const { status, search, source, company, sort } = req.query;
+    const ads = await store.listAds({ status: status || undefined, search, source, company, sort });
     res.json({ ads: ads.map(adminView), count: ads.length });
   } catch (err) {
     next(err);
@@ -87,6 +109,7 @@ router.post('/ads', upload.array('images', 12), async (req, res, next) => {
       contact: b.contact,
       images,
       source: 'manual',
+      companyCode: b.companyCode || null,
       status: b.status === 'published' ? 'published' : 'backlog',
     });
     res.status(201).json(adminView(ad));
@@ -100,7 +123,7 @@ router.put('/ads/:id', async (req, res, next) => {
   try {
     const b = req.body || {};
     const patch = {};
-    for (const k of ['title', 'priceText', 'description', 'category', 'contact', 'status', 'images']) {
+    for (const k of ['title', 'priceText', 'description', 'category', 'contact', 'status', 'images', 'companyCode']) {
       if (k in b) patch[k] = b[k];
     }
     if ('price' in b) {
@@ -164,6 +187,123 @@ async function setStatus(req, res, next, status, okMsg) {
 router.post('/ads/:id/approve', (req, res, next) => setStatus(req, res, next, 'published'));
 router.post('/ads/:id/reject', (req, res, next) => setStatus(req, res, next, 'rejected'));
 router.post('/ads/:id/archive', (req, res, next) => setStatus(req, res, next, 'archived'));
+
+// ---- Empresas -----------------------------------------------------------
+router.get('/companies', async (_req, res, next) => {
+  try { res.json({ companies: await store.listCompanies() }); } catch (err) { next(err); }
+});
+
+router.post('/companies', async (req, res, next) => {
+  try { res.status(201).json(await store.createCompany(req.body)); } catch (err) { next(err); }
+});
+
+router.put('/companies/:code', async (req, res, next) => {
+  try { res.json(await store.updateCompany(req.params.code, req.body)); } catch (err) { next(err); }
+});
+
+router.delete('/companies/:code', async (req, res, next) => {
+  try { await store.deleteCompany(req.params.code); res.json({ ok: true }); } catch (err) { next(err); }
+});
+
+// ---- Razao de vendas ----------------------------------------------------
+router.post('/ads/:id/sell', async (req, res, next) => {
+  try { res.status(201).json(await store.confirmSale(req.params.id, req.body)); } catch (err) { next(err); }
+});
+
+router.get('/sales', async (req, res, next) => {
+  try {
+    const { company, from, to, state, month } = req.query;
+    res.json(await store.listSales({ company, from, to, state, month }));
+  } catch (err) { next(err); }
+});
+
+// ---- Conciliacoes -------------------------------------------------------
+router.get('/reconciliations', async (req, res, next) => {
+  try { res.json({ batches: await store.listReconciliations(req.query) }); } catch (err) { next(err); }
+});
+
+router.get('/reconciliations/:id', async (req, res, next) => {
+  try {
+    const batch = await store.getReconciliation(req.params.id);
+    if (!batch) return res.status(404).json({ error: 'Lote nao encontrado' });
+    res.json(batch);
+  } catch (err) { next(err); }
+});
+
+router.post('/reconciliations', async (req, res, next) => {
+  try { res.status(201).json(await store.createReconciliation(req.body)); } catch (err) { next(err); }
+});
+
+router.post('/reconciliations/:id/ready', async (req, res, next) => {
+  try { res.json(await store.updateReconciliationStatus(req.params.id, 'ready')); } catch (err) { next(err); }
+});
+
+router.post('/reconciliations/:id/paid', async (req, res, next) => {
+  try { res.json(await store.updateReconciliationStatus(req.params.id, 'paid', req.body)); } catch (err) { next(err); }
+});
+
+router.post('/reconciliations/:id/cancel', async (req, res, next) => {
+  try { res.json(await store.updateReconciliationStatus(req.params.id, 'cancelled')); } catch (err) { next(err); }
+});
+
+router.get('/reconciliations/:id/export.csv', async (req, res, next) => {
+  try {
+    const batch = await store.getReconciliation(req.params.id);
+    if (!batch) return res.status(404).json({ error: 'Lote nao encontrado' });
+    const rows = [
+      ['Empresa', `${batch.companyCode} - ${batch.companyNameSnapshot}`],
+      ['Status', batch.status], ['Chave Pix', batch.pixKeySnapshot], ['Total', money(batch.totalAmountCents)], [],
+      ['Item', 'Titulo', 'Data da venda', 'Valor da venda', 'Ajuste', 'Valor devido'],
+      ...batch.sales.map((s) => [s.itemRef, s.itemTitleSnapshot, s.soldAt, money(s.saleAmountCents), money(s.adjustmentCents), money(s.payableAmountCents)]),
+    ];
+    sendCsv(res, `conciliacao-${batch.companyCode}-${batch.id.slice(0, 8)}.csv`, rows);
+  } catch (err) { next(err); }
+});
+
+// ---- Fechamentos mensais -----------------------------------------------
+router.get('/reports/monthly', async (req, res, next) => {
+  try { res.json(await store.getMonthlyReport(req.query.month)); } catch (err) { next(err); }
+});
+
+router.post('/reports/monthly/:month/generate', async (req, res, next) => {
+  try { res.json(await store.generateMonthlyReport(req.params.month)); } catch (err) { next(err); }
+});
+
+router.post('/reports/monthly/:month/close', async (req, res, next) => {
+  try { res.json(await store.generateMonthlyReport(req.params.month, { close: true })); } catch (err) { next(err); }
+});
+
+router.get('/reports/monthly/:month/overview.csv', async (req, res, next) => {
+  try {
+    const report = await store.getMonthlyReport(req.params.month);
+    const o = report.overview;
+    const rows = [
+      ['Fechamento', req.params.month], ['Status', report.status],
+      ['Empresas', o.companyCount], ['Itens', o.itemCount], ['Valor bruto', money(o.saleAmountCents)],
+      ['Ajustes', money(o.adjustmentCents)], ['Valor devido', money(o.payableAmountCents)],
+      ['Pendente', money(o.pendingAmountCents)], ['Em conciliacao', money(o.batchedAmountCents)], ['Pago', money(o.paidAmountCents)], [],
+      ['Empresa', 'Itens', 'Valor bruto', 'Ajustes', 'Valor devido', 'Pendente', 'Em conciliacao', 'Pago'],
+      ...report.byCompany.map((c) => [`${c.companyCode} - ${c.companyName}`, c.itemCount, money(c.saleAmountCents), money(c.adjustmentCents), money(c.payableAmountCents), money(c.pendingAmountCents), money(c.batchedAmountCents), money(c.paidAmountCents)]),
+    ];
+    sendCsv(res, `fechamento-${req.params.month}-geral.csv`, rows);
+  } catch (err) { next(err); }
+});
+
+router.get('/reports/monthly/:month/companies/:code.csv', async (req, res, next) => {
+  try {
+    const report = await store.getMonthlyReport(req.params.month);
+    const company = report.byCompany.find((c) => c.companyCode === req.params.code);
+    if (!company) return res.status(404).json({ error: 'Empresa sem vendas neste fechamento' });
+    const items = report.items.filter((s) => s.companyCode === req.params.code);
+    const rows = [
+      ['Empresa', `${company.companyCode} - ${company.companyName}`], ['Fechamento', req.params.month], ['Status', report.status],
+      ['Itens', company.itemCount], ['Valor devido', money(company.payableAmountCents)], [],
+      ['Item', 'Titulo', 'Data da venda', 'Valor da venda', 'Ajuste', 'Valor devido', 'Conciliacao'],
+      ...items.map((s) => [s.itemRef, s.itemTitleSnapshot, s.soldAt, money(s.saleAmountCents), money(s.adjustmentCents), money(s.payableAmountCents), s.reconciliationState]),
+    ];
+    sendCsv(res, `fechamento-${req.params.month}-empresa-${req.params.code}.csv`, rows);
+  } catch (err) { next(err); }
+});
 
 // ---- Excluir anuncio (remove tambem as imagens) -------------------------
 router.delete('/ads/:id', async (req, res, next) => {

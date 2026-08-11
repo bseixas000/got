@@ -5,6 +5,10 @@ Plataforma **simples** de catálogo/marketplace de anúncios com duas partes:
 1. **Catálogo do cliente** (`/`) — vitrine pública: fotos, preço, descrição, busca e filtro por categoria.
 2. **Painel do operador** (`/admin`) — revisa, edita, aprova/rejeita e cria anúncios.
 
+O painel também possui um módulo financeiro para vincular itens a empresas, registrar
+vendas, preparar conciliações de pagamento e emitir fechamentos mensais gerais ou por
+empresa.
+
 Além disso, o operador pode **enviar as imagens por Telegram ou e-mail** e o sistema
 cria o anúncio automaticamente — por padrão num **backlog de revisão**, para o operador
 conferir antes de publicar.
@@ -48,6 +52,7 @@ Acesse:
 | `INGEST_MODE` | `backlog` (tudo vai para revisão — recomendado) ou `auto` (publica direto quando o parser reconhece título+preço). |
 | `PORT` / `PUBLIC_URL` | Porta e URL pública (a URL é usada em links de imagem). |
 | `CURRENCY` / `LOCALE` | Moeda e formato (padrão `BRL` / `pt-BR`). |
+| `PIX_KEY` | Chave Pix usada como snapshot nos lotes de conciliação. Padrão: `+5541999401607`. |
 
 ### Telegram (recomendado — grátis e imediato)
 
@@ -127,6 +132,11 @@ marketplace/
 - `POST /api/admin/ads/:id/approve|reject|archive` — mudar status
 - `POST /api/admin/ads/:id/images` / `DELETE .../images` — gerenciar fotos
 - `DELETE /api/admin/ads/:id` — excluir
+- `GET/POST /api/admin/companies` — cadastro interno de empresas
+- `POST /api/admin/ads/:id/sell` — registrar venda e congelar o valor
+- `GET /api/admin/sales` — razão de vendas, totais e agrupamento por empresa
+- `GET/POST /api/admin/reconciliations` — lotes de conciliação
+- `GET /api/admin/reports/monthly?month=YYYY-MM` — fechamento mensal
 
 ## Extração com IA (OpenRouter) — opcional
 
